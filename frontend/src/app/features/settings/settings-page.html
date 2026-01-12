@@ -1,0 +1,239 @@
+<div class="mx-auto max-w-3xl">
+  <header>
+    <p class="text-sm font-medium text-accent">Settings</p>
+    <h1 class="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">Account & preferences</h1>
+    <p class="mt-1.5 text-sm text-ink-muted">
+      Update how Ledgerly addresses you and keep your sign-in details current.
+    </p>
+  </header>
+
+  <section class="card mt-8 p-6 sm:p-7" aria-labelledby="profile-heading">
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <h2 id="profile-heading" class="text-base font-semibold">Profile</h2>
+        <p class="mt-1 text-sm text-ink-muted">Your display name, currency, and timezone.</p>
+      </div>
+      <span class="badge border border-line bg-surface-muted text-ink-muted">
+        {{ user()?.email }}
+      </span>
+    </div>
+
+    @if (profileError()) {
+      <p
+        class="mt-4 rounded-lg border border-negative/30 bg-negative-soft px-3.5 py-2.5 text-sm font-medium text-negative"
+        role="alert"
+      >
+        {{ profileError() }}
+      </p>
+    }
+
+    <form
+      class="mt-5 grid gap-4 sm:grid-cols-2"
+      [formGroup]="profileForm"
+      (ngSubmit)="saveProfile()"
+    >
+      <div class="sm:col-span-2">
+        <label class="label" for="display_name">Display name</label>
+        <input
+          id="display_name"
+          type="text"
+          class="field"
+          formControlName="display_name"
+          autocomplete="name"
+        />
+        @if (fieldErrors()['display_name']; as message) {
+          <p class="error-text">{{ message }}</p>
+        }
+      </div>
+
+      <div>
+        <label class="label" for="base_currency">Base currency</label>
+        <select id="base_currency" class="field" formControlName="base_currency">
+          @for (currency of currencies; track currency) {
+            <option [value]="currency">{{ currency }}</option>
+          }
+        </select>
+        @if (currencyLocked()) {
+          <p class="hint">Locked — changing currency would reinterpret existing transactions.</p>
+        } @else {
+          <p class="hint">Locks automatically once you add accounts or transactions.</p>
+        }
+        @if (fieldErrors()['base_currency']; as message) {
+          <p class="error-text">{{ message }}</p>
+        }
+      </div>
+
+      <div>
+        <label class="label" for="timezone">Timezone</label>
+        <select id="timezone" class="field" formControlName="timezone">
+          @for (zone of timezones; track zone) {
+            <option [value]="zone">{{ zone }}</option>
+          }
+        </select>
+        <p class="hint">Used for “this month” boundaries and date labels.</p>
+        @if (fieldErrors()['timezone']; as message) {
+          <p class="error-text">{{ message }}</p>
+        }
+      </div>
+
+      <div class="sm:col-span-2">
+        <button type="submit" class="btn-primary" [disabled]="savingProfile()">
+          {{ savingProfile() ? 'Saving…' : 'Save profile' }}
+        </button>
+      </div>
+    </form>
+  </section>
+
+  <section class="card mt-4 p-6 sm:p-7" aria-labelledby="password-heading">
+    <h2 id="password-heading" class="text-base font-semibold">Password</h2>
+    <p class="mt-1 text-sm text-ink-muted">
+      Changing your password signs out every other device but keeps this one active.
+    </p>
+
+    @if (passwordError()) {
+      <p
+        class="mt-4 rounded-lg border border-negative/30 bg-negative-soft px-3.5 py-2.5 text-sm font-medium text-negative"
+        role="alert"
+      >
+        {{ passwordError() }}
+      </p>
+    }
+
+    <form
+      class="mt-5 grid gap-4 sm:grid-cols-2"
+      [formGroup]="passwordForm"
+      (ngSubmit)="changePassword()"
+    >
+      <div class="sm:col-span-2">
+        <label class="label" for="current_password">Current password</label>
+        <input
+          id="current_password"
+          type="password"
+          class="field"
+          formControlName="current_password"
+          autocomplete="current-password"
+        />
+        @if (passwordFieldErrors()['current_password']; as message) {
+          <p class="error-text">{{ message }}</p>
+        }
+      </div>
+
+      <div>
+        <label class="label" for="new_password">New password</label>
+        <input
+          id="new_password"
+          type="password"
+          class="field"
+          formControlName="new_password"
+          autocomplete="new-password"
+        />
+        <p class="hint">At least 10 characters, not only numbers.</p>
+      </div>
+
+      <div>
+        <label class="label" for="confirm_password">Confirm new password</label>
+        <input
+          id="confirm_password"
+          type="password"
+          class="field"
+          formControlName="confirm_password"
+          autocomplete="new-password"
+        />
+        @if (passwordMismatch()) {
+          <p class="error-text">Passwords do not match.</p>
+        }
+      </div>
+
+      <div class="sm:col-span-2">
+        <button type="submit" class="btn-primary" [disabled]="changingPassword()">
+          {{ changingPassword() ? 'Updating…' : 'Update password' }}
+        </button>
+      </div>
+    </form>
+  </section>
+
+  <section class="card mt-4 p-6 sm:p-7" aria-labelledby="sessions-heading">
+    <h2 id="sessions-heading" class="text-base font-semibold">Active sessions</h2>
+    <p class="mt-1 text-sm text-ink-muted">
+      Refresh sessions rotate automatically. Signing out everywhere revokes all of them, including
+      this browser.
+    </p>
+
+    @if (!confirmingRevoke()) {
+      <button type="button" class="btn-secondary mt-4" (click)="confirmingRevoke.set(true)">
+        Sign out everywhere
+      </button>
+    } @else {
+      <div
+        class="mt-4 flex flex-col gap-3 rounded-lg border border-line bg-surface-muted p-4 sm:flex-row sm:items-center sm:justify-between"
+        role="alertdialog"
+        aria-labelledby="revoke-title"
+      >
+        <p id="revoke-title" class="text-sm">
+          Sign out of every device?
+          <span class="text-ink-muted">You will need to sign in again here too.</span>
+        </p>
+        <div class="flex gap-2">
+          <button type="button" class="btn-ghost" (click)="confirmingRevoke.set(false)">
+            Cancel
+          </button>
+          <button
+            type="button"
+            class="btn-danger"
+            [disabled]="revoking()"
+            (click)="revokeSessions()"
+          >
+            {{ revoking() ? 'Revoking…' : 'Sign out everywhere' }}
+          </button>
+        </div>
+      </div>
+    }
+  </section>
+
+  <section
+    class="mt-4 rounded-[var(--radius-card)] border border-negative/30 bg-negative-soft/40 p-6 sm:p-7"
+    aria-labelledby="danger-heading"
+  >
+    <h2 id="danger-heading" class="text-base font-semibold text-negative">Delete account</h2>
+    <p class="mt-1 text-sm text-ink-muted">
+      Permanently removes your profile, accounts, transactions, budgets, goals, and import history.
+      This cannot be undone.
+    </p>
+
+    @if (!confirmingDelete()) {
+      <button type="button" class="btn-danger mt-4" (click)="confirmingDelete.set(true)">
+        Delete my account
+      </button>
+    } @else {
+      <div class="mt-4 rounded-lg border border-negative/30 bg-surface p-4">
+        @if (deleteError()) {
+          <p class="mb-3 text-sm font-medium text-negative" role="alert">{{ deleteError() }}</p>
+        }
+        <form
+          class="flex flex-col gap-3 sm:flex-row sm:items-end"
+          [formGroup]="deleteForm"
+          (ngSubmit)="deleteAccount()"
+        >
+          <div class="flex-1">
+            <label class="label" for="delete_password">Confirm your password</label>
+            <input
+              id="delete_password"
+              type="password"
+              class="field"
+              formControlName="password"
+              autocomplete="current-password"
+            />
+          </div>
+          <div class="flex gap-2">
+            <button type="button" class="btn-ghost" (click)="confirmingDelete.set(false)">
+              Cancel
+            </button>
+            <button type="submit" class="btn-danger" [disabled]="deleting()">
+              {{ deleting() ? 'Deleting…' : 'Delete forever' }}
+            </button>
+          </div>
+        </form>
+      </div>
+    }
+  </section>
+</div>

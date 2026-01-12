@@ -1,0 +1,151 @@
+/* Ledgerly design tokens. Semantic names let one component render in both themes. */
+@import 'tailwindcss';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
+  --color-accent-soft: var(--accent-soft);
+  --color-positive: var(--positive);
+  --color-positive-soft: var(--positive-soft);
+  --color-negative: var(--negative);
+  --color-negative-soft: var(--negative-soft);
+  --color-warning: var(--warning);
+
+  --font-sans:
+    ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, 'SF Mono', Consolas, 'Liberation Mono', monospace;
+
+  --radius-card: 1rem;
+  --shadow-card: 0 1px 2px rgb(15 23 42 / 0.04), 0 8px 24px -12px rgb(15 23 42 / 0.18);
+}
+
+:root {
+  --canvas: #f5f6fa;
+  --surface: #ffffff;
+  --surface-muted: #eef1f7;
+  --ink: #101828;
+  --ink-muted: #667085;
+  --line: #e4e7ec;
+  --accent: #4f46e5;
+  --accent-strong: #4338ca;
+  --accent-soft: #eef2ff;
+  --positive: #047857;
+  --positive-soft: #ecfdf3;
+  --negative: #be123c;
+  --negative-soft: #fff1f2;
+  --warning: #b45309;
+
+  color-scheme: light;
+}
+
+.dark {
+  --canvas: #0b1020;
+  --surface: #121a2b;
+  --surface-muted: #1a2439;
+  --ink: #e7ecf5;
+  --ink-muted: #94a3b8;
+  --line: #243047;
+  --accent: #818cf8;
+  --accent-strong: #a5b4fc;
+  --accent-soft: #1e2749;
+  --positive: #34d399;
+  --positive-soft: #052e22;
+  --negative: #fb7185;
+  --negative-soft: #3b0a17;
+  --warning: #fbbf24;
+
+  color-scheme: dark;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-canvas text-ink font-sans antialiased;
+    min-height: 100dvh;
+  }
+
+  ::selection {
+    @apply bg-accent-soft text-accent-strong;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-accent;
+  }
+
+  [hidden] {
+    display: none !important;
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded-[var(--radius-card)] border border-line bg-surface shadow-[var(--shadow-card)];
+  }
+
+  .btn,
+  .btn-primary,
+  .btn-secondary,
+  .btn-ghost,
+  .btn-danger {
+    @apply inline-flex h-10 items-center justify-center gap-2 rounded-lg px-4 text-sm
+      font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .btn-primary {
+    @apply bg-accent text-white hover:bg-accent-strong;
+  }
+
+  .btn-secondary {
+    @apply border border-line bg-surface text-ink hover:bg-surface-muted;
+  }
+
+  .btn-ghost {
+    @apply text-ink-muted hover:bg-surface-muted hover:text-ink;
+  }
+
+  .btn-danger {
+    @apply bg-negative text-white hover:opacity-90;
+  }
+
+  .field {
+    @apply h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink
+      placeholder:text-ink-muted/70 transition-shadow focus:border-accent focus:ring-2
+      focus:ring-accent/25 focus:outline-none;
+  }
+
+  .label {
+    @apply mb-1.5 block text-sm font-medium text-ink;
+  }
+
+  .hint {
+    @apply mt-1.5 text-xs text-ink-muted;
+  }
+
+  .error-text {
+    @apply mt-1.5 text-xs font-medium text-negative;
+  }
+
+  .badge {
+    @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium;
+  }
+
+  .nav-link {
+    @apply flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-ink-muted
+      transition-colors hover:bg-surface-muted hover:text-ink;
+  }
+
+  .nav-link-active {
+    @apply bg-accent-soft text-accent-strong;
+  }
+}
