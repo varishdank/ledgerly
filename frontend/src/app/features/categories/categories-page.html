@@ -1,0 +1,375 @@
+<div class="mx-auto max-w-5xl">
+  <header class="flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <p class="text-sm font-medium text-accent">Categories</p>
+      <h1 class="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">Keep the books tidy</h1>
+      <p class="mt-1.5 text-sm text-ink-muted">
+        Categories decide whether a transaction counts as income or spending. Seed categories are
+        always available; custom ones are yours.
+      </p>
+    </div>
+    <button type="button" class="btn-primary" (click)="openCreate()">
+      <svg class="size-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9">
+        <path d="M10 4v12M4 10h12" stroke-linecap="round" />
+      </svg>
+      New category
+    </button>
+  </header>
+
+  @if (error(); as message) {
+    <div
+      class="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-negative/30 bg-negative-soft px-4 py-3 text-sm text-negative"
+      role="alert"
+    >
+      <p class="font-medium">{{ message }}</p>
+      <button type="button" class="btn-secondary h-8 px-3 text-xs" (click)="load()">Retry</button>
+    </div>
+  }
+
+  <section class="card mt-6 overflow-hidden">
+    <div
+      class="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3 sm:px-5"
+    >
+      <div
+        class="inline-flex rounded-lg border border-line bg-surface-muted p-1"
+        role="tablist"
+        aria-label="Category kind"
+      >
+        <button
+          type="button"
+          role="tab"
+          class="rounded-md px-3 py-1.5 text-sm font-semibold transition-colors"
+          [class]="
+            kind() === 'expense' ? 'bg-surface text-ink shadow-sm' : 'text-ink-muted hover:text-ink'
+          "
+          [attr.aria-selected]="kind() === 'expense'"
+          (click)="setKind('expense')"
+        >
+          Expenses
+          <span class="ml-1 text-xs font-normal text-ink-muted">{{ expenseCount() }}</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          class="rounded-md px-3 py-1.5 text-sm font-semibold transition-colors"
+          [class]="
+            kind() === 'income' ? 'bg-surface text-ink shadow-sm' : 'text-ink-muted hover:text-ink'
+          "
+          [attr.aria-selected]="kind() === 'income'"
+          (click)="setKind('income')"
+        >
+          Income
+          <span class="ml-1 text-xs font-normal text-ink-muted">{{ incomeCount() }}</span>
+        </button>
+      </div>
+
+      @if (archivedCount() > 0) {
+        <label class="flex cursor-pointer items-center gap-2 text-sm text-ink-muted">
+          <input
+            type="checkbox"
+            class="size-4 rounded border-line text-accent focus:ring-accent/30"
+            [checked]="showArchived()"
+            (change)="showArchived.set($any($event.target).checked)"
+          />
+          Show archived ({{ archivedCount() }})
+        </label>
+      }
+    </div>
+
+    @if (loading() && categories().length === 0) {
+      <div class="divide-y divide-line" aria-hidden="true">
+        @for (row of [1, 2, 3, 4]; track row) {
+          <div class="flex animate-pulse items-center gap-3 px-5 py-3.5">
+            <div class="size-3 rounded-full bg-surface-muted"></div>
+            <div class="h-3 w-32 rounded bg-surface-muted"></div>
+          </div>
+        }
+      </div>
+    } @else if (visibleCategories().length === 0) {
+      <div class="px-6 py-14 text-center">
+        <p class="text-sm font-medium">Nothing here</p>
+        <p class="mt-1 text-sm text-ink-muted">
+          @if (showArchived()) {
+            No categories for this kind yet.
+          } @else {
+            All categories of this kind are archived.
+          }
+        </p>
+        <button type="button" class="btn-secondary mt-4" (click)="openCreate()">
+          Add a category
+        </button>
+      </div>
+    } @else {
+      <ul class="divide-y divide-line">
+        @for (category of visibleCategories(); track category.id) {
+          <li
+            class="flex items-center justify-between gap-3 px-4 py-3 sm:px-5"
+            [class.opacity-60]="category.is_archived"
+          >
+            <div class="flex min-w-0 items-center gap-3">
+              <span
+                class="size-3 shrink-0 rounded-full"
+                [style.background]="category.color ?? '#64748B'"
+                aria-hidden="true"
+              ></span>
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <p class="truncate text-sm font-medium">{{ category.name }}</p>
+                  @if (category.is_system) {
+                    <span class="badge bg-surface-muted text-ink-muted">Default</span>
+                  }
+                  @if (category.is_archived) {
+                    <span class="badge bg-surface-muted text-ink-muted">Archived</span>
+                  }
+                </div>
+              </div>
+            </div>
+            <div class="flex shrink-0 items-center gap-1">
+              <button
+                type="button"
+                class="btn-ghost h-8 px-2.5 text-xs"
+                [attr.aria-label]="'Edit ' + category.name"
+                (click)="openEdit(category)"
+              >
+                Edit
+              </button>
+              <button
+                type="button"
+                class="btn-ghost h-8 px-2.5 text-xs"
+                (click)="toggleArchive(category)"
+              >
+                {{ category.is_archived ? 'Restore' : 'Archive' }}
+              </button>
+            </div>
+          </li>
+        }
+      </ul>
+    }
+  </section>
+
+  <section class="card mt-4 p-4 sm:p-5" aria-label="Tags">
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <h2 class="text-base font-semibold">Tags</h2>
+        <p class="mt-0.5 text-sm text-ink-muted">
+          Cross-cutting labels like <span class="font-medium text-ink">#vacation</span> or
+          <span class="font-medium text-ink">#reimbursable</span>. Delete a tag to detach it
+          everywhere.
+        </p>
+      </div>
+    </div>
+
+    @if (tags().length === 0) {
+      <p
+        class="mt-4 rounded-lg border border-dashed border-line px-4 py-6 text-center text-sm text-ink-muted"
+      >
+        No tags yet. Create one below.
+      </p>
+    } @else {
+      <ul class="mt-4 flex flex-wrap gap-2">
+        @for (tag of tags(); track tag.id) {
+          <li>
+            <span
+              class="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface py-1 pl-2.5 pr-1 text-sm"
+            >
+              <span
+                class="size-2 rounded-full"
+                [style.background]="tag.color ?? '#64748B'"
+                aria-hidden="true"
+              ></span>
+              #{{ tag.name }}
+              <button
+                type="button"
+                class="grid size-6 place-items-center rounded-full text-ink-muted hover:bg-negative-soft hover:text-negative"
+                [attr.aria-label]="'Delete tag ' + tag.name"
+                (click)="removeTag(tag)"
+              >
+                <svg
+                  class="size-3.5"
+                  viewBox="0 0 20 20"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                >
+                  <path d="M5 5l10 10M15 5L5 15" stroke-linecap="round" />
+                </svg>
+              </button>
+            </span>
+          </li>
+        }
+      </ul>
+    }
+
+    <form
+      class="mt-5 flex flex-wrap items-end gap-2 border-t border-line pt-4"
+      (submit)="$event.preventDefault(); addTag()"
+    >
+      <div class="min-w-0 flex-1">
+        <label class="label" for="tag-name">New tag</label>
+        <input
+          id="tag-name"
+          type="text"
+          class="field"
+          placeholder="vacation"
+          [value]="tagName()"
+          (input)="onTagInput($event)"
+          autocomplete="off"
+        />
+      </div>
+      <div>
+        <p class="label">Colour</p>
+        <div class="flex h-10 items-center gap-1.5">
+          @for (color of palette; track color) {
+            <button
+              type="button"
+              class="size-6 rounded-full transition-transform hover:scale-110"
+              [style.background]="color"
+              [class.ring-2]="tagColor() === color"
+              [class.ring-offset-2]="tagColor() === color"
+              [class.ring-ink]="tagColor() === color"
+              [class.ring-offset-surface]="tagColor() === color"
+              [attr.aria-label]="'Use colour ' + color"
+              [attr.aria-pressed]="tagColor() === color"
+              (click)="setTagColor(color)"
+            ></button>
+          }
+        </div>
+      </div>
+      <button type="submit" class="btn-secondary" [disabled]="savingTag() || !tagName().trim()">
+        {{ savingTag() ? 'Adding…' : 'Add tag' }}
+      </button>
+    </form>
+  </section>
+</div>
+
+@if (formOpen()) {
+  <div
+    class="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-0 backdrop-blur-sm sm:items-center sm:p-6"
+    role="presentation"
+    (click)="closeForm()"
+  >
+    <div
+      class="max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-2xl border border-line bg-surface shadow-2xl sm:rounded-2xl"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="category-form-title"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
+        <div>
+          <h2 id="category-form-title" class="text-base font-semibold">
+            {{ editingId() ? 'Edit category' : 'New category' }}
+          </h2>
+          <p class="mt-0.5 text-sm text-ink-muted">
+            @if (editingId()) {
+              A category keeps its kind for the life of the ledger.
+            } @else {
+              Pick the kind now — it cannot change later.
+            }
+          </p>
+        </div>
+        <button
+          type="button"
+          class="btn-ghost size-9 px-0"
+          aria-label="Close"
+          (click)="closeForm()"
+        >
+          <svg
+            class="size-5"
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+          >
+            <path d="M5 5l10 10M15 5L5 15" stroke-linecap="round" />
+          </svg>
+        </button>
+      </div>
+
+      <form class="space-y-4 px-5 py-5" [formGroup]="form" (ngSubmit)="submit()">
+        @if (formError(); as message) {
+          <p
+            class="rounded-lg border border-negative/30 bg-negative-soft px-3 py-2 text-sm font-medium text-negative"
+            role="alert"
+          >
+            {{ message }}
+          </p>
+        }
+
+        <div>
+          <label class="label" for="category-name">Name</label>
+          <input
+            id="category-name"
+            type="text"
+            class="field"
+            formControlName="name"
+            placeholder="Pets"
+            autocomplete="off"
+          />
+          @if (fieldError('name'); as message) {
+            <p class="error-text">{{ message }}</p>
+          }
+        </div>
+
+        @if (!editingId()) {
+          <div>
+            <p class="label">Kind</p>
+            <div class="inline-flex rounded-lg border border-line bg-surface-muted p-1">
+              <button
+                type="button"
+                class="rounded-md px-3 py-1.5 text-sm font-semibold transition-colors"
+                [class]="
+                  form.controls.kind.value === 'expense'
+                    ? 'bg-surface text-ink shadow-sm'
+                    : 'text-ink-muted hover:text-ink'
+                "
+                (click)="form.controls.kind.setValue('expense')"
+              >
+                Expense
+              </button>
+              <button
+                type="button"
+                class="rounded-md px-3 py-1.5 text-sm font-semibold transition-colors"
+                [class]="
+                  form.controls.kind.value === 'income'
+                    ? 'bg-surface text-ink shadow-sm'
+                    : 'text-ink-muted hover:text-ink'
+                "
+                (click)="form.controls.kind.setValue('income')"
+              >
+                Income
+              </button>
+            </div>
+          </div>
+        }
+
+        <div>
+          <p class="label">Colour</p>
+          <div class="flex flex-wrap gap-2">
+            @for (color of palette; track color) {
+              <button
+                type="button"
+                class="size-8 rounded-full transition-transform hover:scale-105"
+                [style.background]="color"
+                [class.ring-2]="form.controls.color.value === color"
+                [class.ring-offset-2]="form.controls.color.value === color"
+                [class.ring-ink]="form.controls.color.value === color"
+                [class.ring-offset-surface]="form.controls.color.value === color"
+                [attr.aria-label]="'Use colour ' + color"
+                [attr.aria-pressed]="form.controls.color.value === color"
+                (click)="setColor(color)"
+              ></button>
+            }
+          </div>
+        </div>
+
+        <div class="flex justify-end gap-2 border-t border-line pt-4">
+          <button type="button" class="btn-ghost" (click)="closeForm()">Cancel</button>
+          <button type="submit" class="btn-primary" [disabled]="saving()">
+            {{ saving() ? 'Saving…' : editingId() ? 'Save changes' : 'Create category' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}

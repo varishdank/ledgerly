@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.enums import CategoryKind
@@ -50,11 +50,58 @@ class CategoryRepository:
         return categories
 
     async def list_for_user(
-        self, user_id: UUID, *, include_archived: bool = False
+        self,
+        user_id: UUID,
+        *,
+        include_archived: bool = False,
+        kind: CategoryKind | None = None,
     ) -> list[Category]:
         stmt = select(Category).where(Category.user_id == user_id)
         if not include_archived:
             stmt = stmt.where(Category.is_archived.is_(False))
+        if kind is not None:
+            stmt = stmt.where(Category.kind == kind)
         stmt = stmt.order_by(Category.kind, Category.sort_order, Category.name)
         result = await self.session.execute(stmt)
         return list(result.scalars())
+
+    async def get(self, user_id: UUID, category_id: UUID) -> Category | None:
+        stmt = select(Category).where(Category.id == category_id, Category.user_id == user_id)
+        return (await self.session.execute(stmt)).scalar_one_or_none()
+
+    async def get_many(self, user_id: UUID, category_ids: set[UUID]) -> dict[UUID, Category]:
+        if not category_ids:
+            return {}
+        stmt = select(Category).where(Category.user_id == user_id, Category.id.in_(category_ids))
+        return {category.id: category for category in (await self.session.execute(stmt)).scalars()}
+
+    async def by_name(self, user_id: UUID, name: str, kind: CategoryKind) -> Category | None:
+        stmt = select(Category).where(
+            Category.user_id == user_id,
+            Category.kind == kind,
+            Category.is_archived.is_(False),
+            func.lower(Category.name) == name.lower(),
+        )
+        return (await self.session.execute(stmt)).scalars().first()
+
+    async def create(
+        self,
+        *,
+        user_id: UUID,
+        name: str,
+        kind: CategoryKind,
+        color: str | None,
+        icon: str | None,
+        sort_order: int,
+    ) -> Category:
+        category = Category(
+            user_id=user_id,
+            name=name,
+            kind=kind,
+            color=color,
+            icon=icon,
+            sort_order=sort_order,
+        )
+        self.session.add(category)
+        await self.session.flush()
+        return category

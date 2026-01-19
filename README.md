@@ -5,9 +5,9 @@ track savings goals, and understand spending through a fast, accessible dashboar
 
 **Stack:** Angular · TypeScript · Python · FastAPI · Pydantic · PostgreSQL · Docker Compose · JWT
 
-> Status: Phase 1 (identity and sessions) under construction. The foundation
-> (Compose stack, migrations, auth API, Angular shell) is in place; feature
-> pages land in subsequent phases. See `docs/roadmap.md`.
+> Status: Phase 2 (ledger) complete — accounts, categories, tags, transactions,
+> filtering, and the analytics dashboard are live. Monthly budgets, savings goals,
+> and CSV import/export land in Phase 3. See `docs/specs/04-roadmap.md`.
 
 ---
 
@@ -31,6 +31,16 @@ DemoPass123!
 ```
 
 Or create your own account at `/register`.
+
+### What you can do
+
+- **Overview** — monthly KPIs (income, spending, net, savings rate) with
+  month-over-month deltas, a 12-month cash-flow chart, and a category breakdown.
+- **Transactions** — search, filter by month, kind, account, category, tag, or
+  amount; group by day with running nets; create, edit, soft-delete with **Undo**.
+- **Accounts** — derived balances, opening balances, archive/restore, colour coding.
+- **Categories & tags** — seeded defaults plus your own, archive-only categories,
+  and cross-cutting tags that detach cleanly when deleted.
 
 > Requires Docker Desktop (or Docker Engine + Compose v2). First build takes a few minutes.
 

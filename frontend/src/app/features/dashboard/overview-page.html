@@ -1,0 +1,304 @@
+<div class="mx-auto max-w-6xl">
+  <header class="flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <p class="text-sm font-medium text-accent">Overview</p>
+      <h1 class="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">
+        {{ greeting() }}, {{ firstName() }}
+      </h1>
+      <p class="mt-1.5 text-sm text-ink-muted">
+        Here is how <span class="font-medium text-ink">{{ monthLabel() }}</span> is shaping up.
+      </p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+      <div class="flex h-10 items-center rounded-lg border border-line bg-surface">
+        <button
+          type="button"
+          class="btn-ghost h-9 rounded-r-none px-2.5"
+          aria-label="Previous month"
+          (click)="shiftMonth(-1)"
+        >
+          <svg
+            class="size-4"
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+          >
+            <path d="M12 5l-5 5 5 5" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </button>
+        <input
+          type="month"
+          class="h-9 w-[9.5rem] border-x border-line bg-transparent px-2 text-center text-sm font-medium text-ink focus:outline-none"
+          [value]="month()"
+          (change)="changeMonth($any($event.target).value)"
+          aria-label="Dashboard month"
+        />
+        <button
+          type="button"
+          class="btn-ghost h-9 rounded-l-none px-2.5"
+          aria-label="Next month"
+          (click)="shiftMonth(1)"
+        >
+          <svg
+            class="size-4"
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+          >
+            <path d="M8 5l5 5-5 5" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </button>
+      </div>
+      <a routerLink="/transactions" class="btn-primary">Add transaction</a>
+    </div>
+  </header>
+
+  @if (error(); as message) {
+    <div
+      class="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-negative/30 bg-negative-soft px-4 py-3 text-sm text-negative"
+      role="alert"
+    >
+      <p class="font-medium">{{ message }}</p>
+      <button type="button" class="btn-secondary h-8 px-3 text-xs" (click)="load()">Retry</button>
+    </div>
+  }
+
+  @if (loading() && !data()) {
+    <div class="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-hidden="true">
+      @for (index of [1, 2, 3, 4]; track index) {
+        <div class="card animate-pulse p-5">
+          <div class="h-3 w-24 rounded bg-surface-muted"></div>
+          <div class="mt-4 h-7 w-32 rounded bg-surface-muted"></div>
+          <div class="mt-3 h-3 w-20 rounded bg-surface-muted"></div>
+        </div>
+      }
+    </div>
+    <div class="card mt-4 h-96 animate-pulse" aria-hidden="true"></div>
+  } @else if (data(); as dashboard) {
+    @if (isEmpty()) {
+      <section
+        class="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-accent/25 bg-accent-soft px-5 py-4"
+      >
+        <div>
+          <p class="text-sm font-semibold text-accent-strong">Your ledger is a blank canvas</p>
+          <p class="mt-0.5 text-sm text-ink-muted">
+            Add your first account and a transaction to bring these charts to life.
+          </p>
+        </div>
+        <div class="flex gap-2">
+          <a routerLink="/accounts" class="btn-secondary">Create an account</a>
+          <a routerLink="/transactions" class="btn-primary">Log a transaction</a>
+        </div>
+      </section>
+    }
+
+    <section class="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Key figures">
+      <div class="card p-5">
+        <div class="flex items-center justify-between">
+          <p class="text-sm font-medium text-ink-muted">Income</p>
+          <span class="grid size-8 place-items-center rounded-lg bg-positive-soft text-positive">
+            <svg
+              class="size-4"
+              viewBox="0 0 20 20"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+            >
+              <path d="M10 15V5m0 0L6 9m4-4l4 4" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </span>
+        </div>
+        <p class="mt-3 text-2xl font-semibold tracking-tight tabular-nums">
+          {{ formatMoney(dashboard.kpis.income_minor, dashboard.currency) }}
+        </p>
+        <p class="mt-1.5 text-xs font-medium" [class]="deltaTone(dashboard.kpis.deltas.income_pct)">
+          @if (dashboard.kpis.deltas.income_pct === null) {
+            <span class="font-normal text-ink-muted">No prior month to compare</span>
+          } @else {
+            {{ formatDelta(dashboard.kpis.deltas.income_pct) }}
+            <span class="font-normal text-ink-muted">vs last month</span>
+          }
+        </p>
+      </div>
+
+      <div class="card p-5">
+        <div class="flex items-center justify-between">
+          <p class="text-sm font-medium text-ink-muted">Spending</p>
+          <span class="grid size-8 place-items-center rounded-lg bg-negative-soft text-negative">
+            <svg
+              class="size-4"
+              viewBox="0 0 20 20"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+            >
+              <path d="M10 5v10m0 0l4-4m-4 4l-4-4" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </span>
+        </div>
+        <p class="mt-3 text-2xl font-semibold tracking-tight tabular-nums">
+          {{ formatMoney(dashboard.kpis.expense_minor, dashboard.currency) }}
+        </p>
+        <p
+          class="mt-1.5 text-xs font-medium"
+          [class]="deltaTone(dashboard.kpis.deltas.expense_pct, true)"
+        >
+          @if (dashboard.kpis.deltas.expense_pct === null) {
+            <span class="font-normal text-ink-muted">No prior month to compare</span>
+          } @else {
+            {{ formatDelta(dashboard.kpis.deltas.expense_pct) }}
+            <span class="font-normal text-ink-muted">vs last month</span>
+          }
+        </p>
+      </div>
+
+      <div class="card p-5">
+        <div class="flex items-center justify-between">
+          <p class="text-sm font-medium text-ink-muted">Net cash flow</p>
+          <span class="grid size-8 place-items-center rounded-lg bg-accent-soft text-accent-strong">
+            <svg
+              class="size-4"
+              viewBox="0 0 20 20"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+            >
+              <path d="M4 13l4-4 3 3 5-6" stroke-linecap="round" stroke-linejoin="round" />
+              <path d="M12 6h4v4" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </span>
+        </div>
+        <p class="mt-3 text-2xl font-semibold tracking-tight tabular-nums">
+          {{ formatMoney(dashboard.kpis.net_minor, dashboard.currency) }}
+        </p>
+        <p class="mt-1.5 text-xs font-medium" [class]="deltaTone(dashboard.kpis.deltas.net_pct)">
+          @if (dashboard.kpis.deltas.net_pct === null) {
+            <span class="font-normal text-ink-muted">No prior month to compare</span>
+          } @else {
+            {{ formatDelta(dashboard.kpis.deltas.net_pct) }}
+            <span class="font-normal text-ink-muted">vs last month</span>
+          }
+        </p>
+      </div>
+
+      <div class="card p-5">
+        <div class="flex items-center justify-between">
+          <p class="text-sm font-medium text-ink-muted">Savings rate</p>
+          <span class="grid size-8 place-items-center rounded-lg bg-surface-muted text-ink-muted">
+            <svg
+              class="size-4"
+              viewBox="0 0 20 20"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+            >
+              <circle cx="10" cy="10" r="6" />
+              <path d="M10 6.5v7M8 8h4M8 12h4" stroke-linecap="round" />
+            </svg>
+          </span>
+        </div>
+        <p class="mt-3 text-2xl font-semibold tracking-tight tabular-nums">
+          {{ formatPercent(dashboard.kpis.savings_rate) }}
+        </p>
+        <p
+          class="mt-1.5 text-xs font-medium"
+          [class]="deltaTone(dashboard.kpis.deltas.savings_rate_pp)"
+        >
+          @if (dashboard.kpis.deltas.savings_rate_pp === null) {
+            <span class="font-normal text-ink-muted">No prior month to compare</span>
+          } @else {
+            {{ formatPoints(dashboard.kpis.deltas.savings_rate_pp) }}
+            <span class="font-normal text-ink-muted">vs last month</span>
+          }
+        </p>
+      </div>
+    </section>
+
+    <section class="mt-4 grid gap-4 lg:grid-cols-[1.55fr_1fr]">
+      <div class="card p-5 sm:p-6">
+        <div class="flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <h2 class="text-base font-semibold">Cash flow</h2>
+            <p class="mt-0.5 text-sm text-ink-muted">Income and spending over the last 12 months</p>
+          </div>
+          <span class="badge border border-line bg-surface-muted text-ink-muted">
+            {{ dashboard.kpis.transaction_count }} transactions in {{ monthLabel() }}
+          </span>
+        </div>
+        <div class="mt-5 h-72">
+          <canvas
+            baseChart
+            type="bar"
+            [data]="chartData()"
+            [options]="chartOptions()"
+            aria-label="Income and spending by month"
+            role="img"
+          ></canvas>
+        </div>
+      </div>
+
+      <div class="card p-5 sm:p-6">
+        <div class="flex items-end justify-between gap-2">
+          <div>
+            <h2 class="text-base font-semibold">Where it went</h2>
+            <p class="mt-0.5 text-sm text-ink-muted">Spending by category</p>
+          </div>
+          <span class="text-sm font-semibold tabular-nums">
+            {{ formatMoney(dashboard.kpis.expense_minor, dashboard.currency) }}
+          </span>
+        </div>
+
+        @if (dashboard.by_category.length === 0) {
+          <div class="mt-6 rounded-xl border border-dashed border-line px-4 py-10 text-center">
+            <p class="text-sm font-medium">No spending recorded</p>
+            <p class="mt-1 text-sm text-ink-muted">Expenses you log will show up here.</p>
+            <a routerLink="/transactions" class="btn-secondary mt-4">Add an expense</a>
+          </div>
+        } @else {
+          <ul class="mt-4 divide-y divide-line">
+            @for (category of dashboard.by_category; track category.category_id) {
+              <li class="py-3">
+                <div class="flex items-center justify-between gap-3">
+                  <div class="flex min-w-0 items-center gap-2">
+                    <span
+                      class="size-2.5 shrink-0 rounded-full"
+                      [style.background]="category.color ?? '#64748B'"
+                      aria-hidden="true"
+                    ></span>
+                    <span class="truncate text-sm font-medium">{{ category.name }}</span>
+                    @if (category.is_archived) {
+                      <span class="badge bg-surface-muted text-ink-muted">Archived</span>
+                    }
+                  </div>
+                  <div class="shrink-0 text-right">
+                    <p class="text-sm font-semibold tabular-nums">
+                      {{ formatMoney(category.spent_minor, dashboard.currency) }}
+                    </p>
+                    <p class="text-xs text-ink-muted">
+                      {{ formatPercent(category.share) }} · {{ category.transaction_count }} entries
+                    </p>
+                  </div>
+                </div>
+                <div class="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-muted">
+                  <div
+                    class="h-full rounded-full"
+                    [style.width]="categoryWidth(category.share)"
+                    [style.background]="category.color ?? '#64748B'"
+                  ></div>
+                </div>
+              </li>
+            }
+          </ul>
+        }
+      </div>
+    </section>
+
+    <p class="mt-6 text-xs text-ink-muted">
+      Base currency
+      <span class="font-medium text-ink">{{ dashboard.currency }}</span>
+      · Period {{ dashboard.period.from }} to {{ dashboard.period.to }} (end exclusive)
+    </p>
+  }
+</div>

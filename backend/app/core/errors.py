@@ -61,6 +61,19 @@ class Conflict(DomainError):
     default_code = "state_conflict"
 
 
+class Unprocessable(DomainError):
+    status_code = 422
+    default_code = "validation_error"
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        details: list[ErrorDetail] | None = None,
+    ) -> None:
+        super().__init__(message, details=details)
+
+
 class PayloadTooLarge(DomainError):
     status_code = 413
     default_code = "payload_too_large"

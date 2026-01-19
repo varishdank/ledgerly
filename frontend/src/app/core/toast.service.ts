@@ -2,10 +2,16 @@ import { Injectable, signal } from '@angular/core';
 
 export type ToastTone = 'success' | 'error';
 
+export interface ToastAction {
+  label: string;
+  run: () => void;
+}
+
 export interface Toast {
   id: number;
   message: string;
   tone: ToastTone;
+  action?: ToastAction;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -15,8 +21,8 @@ export class ToastService {
 
   readonly toasts = this._toasts.asReadonly();
 
-  success(message: string): void {
-    this.push(message, 'success');
+  success(message: string, action?: ToastAction): void {
+    this.push(message, 'success', action);
   }
 
   error(message: string): void {
@@ -27,9 +33,10 @@ export class ToastService {
     this._toasts.update((toasts) => toasts.filter((toast) => toast.id !== id));
   }
 
-  private push(message: string, tone: ToastTone): void {
+  private push(message: string, tone: ToastTone, action?: ToastAction): void {
     const id = this.nextId++;
-    this._toasts.update((toasts) => [...toasts, { id, message, tone }]);
-    setTimeout(() => this.dismiss(id), tone === 'error' ? 6000 : 3500);
+    this._toasts.update((toasts) => [...toasts, { id, message, tone, action }]);
+    const duration = tone === 'error' ? 6000 : action ? 10_000 : 3500;
+    setTimeout(() => this.dismiss(id), duration);
   }
 }

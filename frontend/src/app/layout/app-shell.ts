@@ -8,7 +8,7 @@ interface NavItem {
   label: string;
   path: string;
   exact: boolean;
-  icon: 'home' | 'settings';
+  icon: 'home' | 'transactions' | 'accounts' | 'categories' | 'settings';
 }
 
 @Component({
@@ -24,6 +24,9 @@ export class AppShell {
 
   protected readonly navItems: NavItem[] = [
     { label: 'Overview', path: '/', exact: true, icon: 'home' },
+    { label: 'Transactions', path: '/transactions', exact: false, icon: 'transactions' },
+    { label: 'Accounts', path: '/accounts', exact: false, icon: 'accounts' },
+    { label: 'Categories', path: '/categories', exact: false, icon: 'categories' },
     { label: 'Settings', path: '/settings', exact: false, icon: 'settings' },
   ];
 

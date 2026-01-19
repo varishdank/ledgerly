@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { ToastService } from '../core/toast.service';
+import { ToastAction, ToastService } from '../core/toast.service';
 
 @Component({
   selector: 'app-toast-host',
@@ -21,6 +21,15 @@ import { ToastService } from '../core/toast.service';
         >
           <span class="mt-0.5 size-2 shrink-0 rounded-full bg-current" aria-hidden="true"></span>
           <p class="flex-1 font-medium">{{ toast.message }}</p>
+          @if (toast.action; as action) {
+            <button
+              type="button"
+              class="rounded px-1 text-sm font-semibold underline underline-offset-2 hover:no-underline"
+              (click)="runAction(toast.id, action)"
+            >
+              {{ action.label }}
+            </button>
+          }
           <button
             type="button"
             class="rounded p-0.5 text-current/70 hover:text-current"
@@ -44,4 +53,9 @@ import { ToastService } from '../core/toast.service';
 })
 export class ToastHost {
   protected readonly toastService = inject(ToastService);
+
+  protected runAction(id: number, action: ToastAction): void {
+    this.toastService.dismiss(id);
+    action.run();
+  }
 }

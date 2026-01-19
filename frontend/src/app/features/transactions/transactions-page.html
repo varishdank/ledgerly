@@ -1,0 +1,571 @@
+<div class="mx-auto max-w-6xl">
+  <header class="flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <p class="text-sm font-medium text-accent">Transactions</p>
+      <h1 class="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">
+        Every entry, accounted for
+      </h1>
+      <p class="mt-1.5 text-sm text-ink-muted">
+        Filter by month, account, category, tag, or text. Totals always reflect the whole result
+        set.
+      </p>
+    </div>
+    <button type="button" class="btn-primary" (click)="openCreate()" [disabled]="!hasAccounts()">
+      <svg class="size-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9">
+        <path d="M10 4v12M4 10h12" stroke-linecap="round" />
+      </svg>
+      New transaction
+    </button>
+  </header>
+
+  @if (!hasAccounts()) {
+    <div
+      class="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warning/30 bg-warning/10 px-4 py-3 text-sm"
+    >
+      <p class="font-medium">Create an account before logging transactions.</p>
+      <a routerLink="/accounts" class="btn-secondary h-8 px-3 text-xs">Go to accounts</a>
+    </div>
+  }
+
+  <section class="card mt-6 p-4 sm:p-5" aria-label="Filters">
+    <div class="grid gap-3 lg:grid-cols-[auto_1fr_auto]">
+      <div class="flex h-10 items-center rounded-lg border border-line bg-surface">
+        <button
+          type="button"
+          class="btn-ghost h-9 rounded-r-none px-2.5"
+          aria-label="Previous month"
+          (click)="shiftMonth(-1)"
+        >
+          <svg
+            class="size-4"
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+          >
+            <path d="M12 5l-5 5 5 5" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </button>
+        <input
+          type="month"
+          class="h-9 w-[9.5rem] border-x border-line bg-transparent px-2 text-center text-sm font-medium text-ink focus:outline-none"
+          [value]="month()"
+          (change)="changeMonth($any($event.target).value)"
+          aria-label="Filter month"
+        />
+        <button
+          type="button"
+          class="btn-ghost h-9 rounded-l-none px-2.5"
+          aria-label="Next month"
+          (click)="shiftMonth(1)"
+        >
+          <svg
+            class="size-4"
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+          >
+            <path d="M8 5l5 5-5 5" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <select
+          class="field"
+          [value]="kindFilter()"
+          (change)="setKindFilter($any($event.target).value)"
+          aria-label="Filter by kind"
+        >
+          <option value="">All kinds</option>
+          <option value="expense">Expenses</option>
+          <option value="income">Income</option>
+        </select>
+        <select
+          class="field"
+          [value]="accountFilter()"
+          (change)="setAccountFilter($any($event.target).value)"
+          aria-label="Filter by account"
+        >
+          <option value="">All accounts</option>
+          @for (account of accounts(); track account.id) {
+            <option [value]="account.id">{{ accountLabel(account) }}</option>
+          }
+        </select>
+        <select
+          class="field"
+          [value]="categoryFilter()"
+          (change)="setCategoryFilter($any($event.target).value)"
+          aria-label="Filter by category"
+        >
+          <option value="">All categories</option>
+          @for (category of filteredCategories(); track category.id) {
+            <option [value]="category.id">{{ category.name }}</option>
+          }
+        </select>
+        <select
+          class="field"
+          [value]="tagFilter()"
+          (change)="setTagFilter($any($event.target).value)"
+          aria-label="Filter by tag"
+        >
+          <option value="">All tags</option>
+          @for (tag of tags(); track tag.id) {
+            <option [value]="tag.id">#{{ tag.name }}</option>
+          }
+        </select>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <div class="relative flex-1 lg:w-56">
+          <svg
+            class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-muted"
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+          >
+            <circle cx="9" cy="9" r="5" />
+            <path d="M13 13l4 4" stroke-linecap="round" />
+          </svg>
+          <input
+            type="search"
+            class="field pl-9"
+            placeholder="Search descriptions"
+            [value]="search()"
+            (input)="onSearch($event)"
+            aria-label="Search transactions"
+          />
+        </div>
+        @if (hasActiveFilters()) {
+          <button type="button" class="btn-ghost h-10 px-2.5 text-xs" (click)="clearFilters()">
+            Clear
+          </button>
+        }
+      </div>
+    </div>
+  </section>
+
+  @if (result(); as data) {
+    <section class="mt-4 grid gap-3 sm:grid-cols-3" aria-label="Filtered totals">
+      <div class="card flex items-center justify-between px-5 py-4">
+        <p class="text-sm font-medium text-ink-muted">Income</p>
+        <p class="text-lg font-semibold tabular-nums text-positive">
+          {{ formatMoney(data.totals.income_minor, currency()) }}
+        </p>
+      </div>
+      <div class="card flex items-center justify-between px-5 py-4">
+        <p class="text-sm font-medium text-ink-muted">Spending</p>
+        <p class="text-lg font-semibold tabular-nums text-negative">
+          {{ formatMoney(data.totals.expense_minor, currency()) }}
+        </p>
+      </div>
+      <div class="card flex items-center justify-between px-5 py-4">
+        <p class="text-sm font-medium text-ink-muted">Net</p>
+        <p class="text-lg font-semibold tabular-nums">
+          {{ formatMoney(data.totals.net_minor, currency()) }}
+        </p>
+      </div>
+    </section>
+  }
+
+  @if (error(); as message) {
+    <div
+      class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-negative/30 bg-negative-soft px-4 py-3 text-sm text-negative"
+      role="alert"
+    >
+      <p class="font-medium">{{ message }}</p>
+      <button type="button" class="btn-secondary h-8 px-3 text-xs" (click)="load()">Retry</button>
+    </div>
+  }
+
+  <section class="card mt-4 overflow-hidden" aria-label="Transaction list">
+    @if (loading() && !result()) {
+      <div class="space-y-3 p-5" aria-hidden="true">
+        @for (row of [1, 2, 3, 4, 5]; track row) {
+          <div class="flex animate-pulse items-center gap-3">
+            <div class="size-9 rounded-lg bg-surface-muted"></div>
+            <div class="flex-1 space-y-1.5">
+              <div class="h-3 w-1/3 rounded bg-surface-muted"></div>
+              <div class="h-3 w-1/4 rounded bg-surface-muted"></div>
+            </div>
+            <div class="h-4 w-16 rounded bg-surface-muted"></div>
+          </div>
+        }
+      </div>
+    } @else if (groups().length === 0) {
+      <div class="px-6 py-16 text-center">
+        <span
+          class="mx-auto grid size-12 place-items-center rounded-full bg-surface-muted text-ink-muted"
+        >
+          <svg
+            class="size-6"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+          >
+            <path d="M4 7h16M4 12h10M4 17h7" stroke-linecap="round" />
+          </svg>
+        </span>
+        <h2 class="mt-4 text-base font-semibold">No transactions in {{ monthLabel() }}</h2>
+        <p class="mx-auto mt-1 max-w-sm text-sm text-ink-muted">
+          @if (hasActiveFilters()) {
+            Nothing matches these filters. Try widening the search.
+          } @else {
+            Log your first entry or move to another month to see your history.
+          }
+        </p>
+        <div class="mt-5 flex justify-center gap-2">
+          @if (hasActiveFilters()) {
+            <button type="button" class="btn-secondary" (click)="clearFilters()">
+              Clear filters
+            </button>
+          }
+          @if (hasAccounts()) {
+            <button type="button" class="btn-primary" (click)="openCreate()">
+              Add transaction
+            </button>
+          } @else {
+            <a routerLink="/accounts" class="btn-primary">Create an account</a>
+          }
+        </div>
+      </div>
+    } @else {
+      @for (group of groups(); track group.date) {
+        <div class="border-b border-line last:border-b-0">
+          <div
+            class="flex items-center justify-between gap-3 bg-surface-muted/60 px-4 py-2 sm:px-5"
+          >
+            <p class="text-xs font-semibold uppercase tracking-wide text-ink-muted">
+              {{ group.label }}
+            </p>
+            <p class="text-xs font-medium tabular-nums text-ink-muted">
+              Day net {{ signedMinor(group.netMinor) }}
+            </p>
+          </div>
+          @for (transaction of group.items; track transaction.id) {
+            <div
+              class="group flex items-center gap-3 border-t border-line/70 px-4 py-3 first:border-t-0 sm:px-5"
+            >
+              <span
+                class="grid size-9 shrink-0 place-items-center rounded-lg text-sm font-semibold uppercase"
+                [style.background]="(transaction.category.color ?? '#64748B') + '1f'"
+                [style.color]="transaction.category.color ?? '#64748B'"
+                aria-hidden="true"
+              >
+                {{ transaction.category.name.charAt(0) }}
+              </span>
+              <div class="min-w-0 flex-1">
+                <p class="truncate text-sm font-medium">{{ transaction.description }}</p>
+                <div
+                  class="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted"
+                >
+                  <span>{{ transaction.category.name }}</span>
+                  <span aria-hidden="true">·</span>
+                  <span class="truncate">{{ transaction.account.name }}</span>
+                  @for (tag of transaction.tags; track tag.id) {
+                    <span class="badge bg-surface-muted text-ink-muted">#{{ tag.name }}</span>
+                  }
+                  @if (transaction.notes) {
+                    <span class="hidden truncate text-ink-muted/80 sm:inline">
+                      · {{ transaction.notes }}
+                    </span>
+                  }
+                </div>
+              </div>
+              <p
+                class="shrink-0 text-sm font-semibold tabular-nums"
+                [class.text-positive]="transaction.kind === 'income'"
+              >
+                {{ signedAmount(transaction) }}
+              </p>
+              <div
+                class="flex shrink-0 gap-0.5 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
+              >
+                <button
+                  type="button"
+                  class="btn-ghost size-8 px-0"
+                  [attr.aria-label]="'Edit ' + transaction.description"
+                  (click)="openEdit(transaction)"
+                >
+                  <svg
+                    class="size-4"
+                    viewBox="0 0 20 20"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.7"
+                  >
+                    <path d="M4 14.5V16h1.5l9-9L13 5.5l-9 9z" stroke-linejoin="round" />
+                    <path d="M11.5 7l1.5 1.5" stroke-linecap="round" />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  class="btn-ghost size-8 px-0 hover:text-negative"
+                  [attr.aria-label]="'Delete ' + transaction.description"
+                  (click)="remove(transaction)"
+                >
+                  <svg
+                    class="size-4"
+                    viewBox="0 0 20 20"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.7"
+                  >
+                    <path
+                      d="M4 6h12M8 6V4h4v2M6 6l1 10h6l1-10"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    />
+                  </svg>
+                </button>
+              </div>
+            </div>
+          }
+        </div>
+      }
+
+      <div
+        class="flex flex-wrap items-center justify-between gap-3 border-t border-line px-4 py-3 sm:px-5"
+      >
+        <p class="text-xs text-ink-muted">{{ rangeLabel() }}</p>
+        <div class="flex items-center gap-1">
+          <button
+            type="button"
+            class="btn-secondary h-8 px-2.5 text-xs"
+            [disabled]="(result()?.meta?.page ?? 1) <= 1"
+            (click)="goToPage((result()?.meta?.page ?? 1) - 1)"
+          >
+            Previous
+          </button>
+          <span class="px-2 text-xs font-medium tabular-nums text-ink-muted">
+            {{ result()?.meta?.page }} / {{ result()?.meta?.total_pages || 1 }}
+          </span>
+          <button
+            type="button"
+            class="btn-secondary h-8 px-2.5 text-xs"
+            [disabled]="(result()?.meta?.page ?? 1) >= (result()?.meta?.total_pages ?? 1)"
+            (click)="goToPage((result()?.meta?.page ?? 1) + 1)"
+          >
+            Next
+          </button>
+        </div>
+      </div>
+    }
+  </section>
+</div>
+
+@if (formOpen()) {
+  <div
+    class="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-0 backdrop-blur-sm sm:items-center sm:p-6"
+    role="presentation"
+    (click)="closeForm()"
+  >
+    <div
+      class="max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-2xl border border-line bg-surface shadow-2xl sm:rounded-2xl"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="transaction-form-title"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
+        <div>
+          <h2 id="transaction-form-title" class="text-base font-semibold">
+            {{ editingId() ? 'Edit transaction' : 'New transaction' }}
+          </h2>
+          <p class="mt-0.5 text-sm text-ink-muted">
+            Kinds come from the category, so the books stay consistent.
+          </p>
+        </div>
+        <button
+          type="button"
+          class="btn-ghost size-9 px-0"
+          aria-label="Close"
+          (click)="closeForm()"
+        >
+          <svg
+            class="size-5"
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+          >
+            <path d="M5 5l10 10M15 5L5 15" stroke-linecap="round" />
+          </svg>
+        </button>
+      </div>
+
+      <form class="space-y-4 px-5 py-5" [formGroup]="form" (ngSubmit)="submitForm()">
+        @if (formError(); as message) {
+          <p
+            class="rounded-lg border border-negative/30 bg-negative-soft px-3 py-2 text-sm font-medium text-negative"
+            role="alert"
+          >
+            {{ message }}
+          </p>
+        }
+
+        <div
+          class="inline-flex rounded-lg border border-line bg-surface-muted p-1"
+          role="group"
+          aria-label="Transaction kind"
+        >
+          <button
+            type="button"
+            class="rounded-md px-3 py-1.5 text-sm font-semibold transition-colors"
+            [class]="
+              form.controls.kind.value === 'expense'
+                ? 'bg-surface text-ink shadow-sm'
+                : 'text-ink-muted hover:text-ink'
+            "
+            (click)="setFormKind('expense')"
+          >
+            Expense
+          </button>
+          <button
+            type="button"
+            class="rounded-md px-3 py-1.5 text-sm font-semibold transition-colors"
+            [class]="
+              form.controls.kind.value === 'income'
+                ? 'bg-surface text-ink shadow-sm'
+                : 'text-ink-muted hover:text-ink'
+            "
+            (click)="setFormKind('income')"
+          >
+            Income
+          </button>
+        </div>
+
+        <div>
+          <label class="label" for="txn-amount">Amount</label>
+          <div class="relative">
+            <span
+              class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm font-medium text-ink-muted"
+            >
+              {{ currency() }}
+            </span>
+            <input
+              id="txn-amount"
+              type="text"
+              inputmode="decimal"
+              class="field pl-14 text-lg font-semibold tabular-nums"
+              formControlName="amount"
+              placeholder="0.00"
+              autocomplete="off"
+            />
+          </div>
+          @if (fieldError('amount'); as message) {
+            <p class="error-text">{{ message }}</p>
+          }
+        </div>
+
+        <div>
+          <label class="label" for="txn-description">Description</label>
+          <input
+            id="txn-description"
+            type="text"
+            class="field"
+            formControlName="description"
+            placeholder="Whole Foods Market"
+            autocomplete="off"
+          />
+          @if (fieldError('description'); as message) {
+            <p class="error-text">{{ message }}</p>
+          }
+        </div>
+
+        <div class="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label class="label" for="txn-date">Date</label>
+            <input
+              id="txn-date"
+              type="date"
+              class="field"
+              formControlName="transaction_date"
+              [max]="today()"
+            />
+            @if (fieldError('transaction_date'); as message) {
+              <p class="error-text">{{ message }}</p>
+            }
+          </div>
+          <div>
+            <label class="label" for="txn-account">Account</label>
+            <select id="txn-account" class="field" formControlName="account_id">
+              <option value="" disabled>Choose an account</option>
+              @for (account of accounts(); track account.id) {
+                <option [value]="account.id" [disabled]="account.is_archived">
+                  {{ accountLabel(account) }}
+                </option>
+              }
+            </select>
+            @if (fieldError('account_id'); as message) {
+              <p class="error-text">{{ message }}</p>
+            }
+          </div>
+        </div>
+
+        <div>
+          <label class="label" for="txn-category">Category</label>
+          <select id="txn-category" class="field" formControlName="category_id">
+            <option value="" disabled>Choose a category</option>
+            @for (category of formCategories(); track category.id) {
+              <option [value]="category.id">
+                {{ category.name }}{{ category.is_archived ? ' (archived)' : '' }}
+              </option>
+            }
+          </select>
+          @if (fieldError('category_id'); as message) {
+            <p class="error-text">{{ message }}</p>
+          }
+        </div>
+
+        <div>
+          <label class="label" for="txn-notes"
+            >Notes <span class="font-normal text-ink-muted">(optional)</span></label
+          >
+          <textarea
+            id="txn-notes"
+            class="field h-20 py-2"
+            formControlName="notes"
+            placeholder="Anything worth remembering"
+          ></textarea>
+          @if (fieldError('notes'); as message) {
+            <p class="error-text">{{ message }}</p>
+          }
+        </div>
+
+        @if (tags().length > 0) {
+          <div>
+            <p class="label">Tags <span class="font-normal text-ink-muted">(up to 10)</span></p>
+            <div class="flex flex-wrap gap-1.5">
+              @for (tag of tags(); track tag.id) {
+                <button
+                  type="button"
+                  class="badge border transition-colors"
+                  [class]="
+                    isTagSelected(tag.id)
+                      ? 'border-accent bg-accent-soft text-accent-strong'
+                      : 'border-line bg-surface text-ink-muted hover:text-ink'
+                  "
+                  [attr.aria-pressed]="isTagSelected(tag.id)"
+                  (click)="toggleTag(tag.id)"
+                >
+                  #{{ tag.name }}
+                </button>
+              }
+            </div>
+          </div>
+        }
+
+        <div class="flex justify-end gap-2 border-t border-line pt-4">
+          <button type="button" class="btn-ghost" (click)="closeForm()">Cancel</button>
+          <button type="submit" class="btn-primary" [disabled]="saving() || !hasAccounts()">
+            {{ saving() ? 'Saving…' : editingId() ? 'Save changes' : 'Add transaction' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}

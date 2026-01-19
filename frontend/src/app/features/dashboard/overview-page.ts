@@ -1,128 +1,49 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { Chart, ChartConfiguration, ChartData, registerables } from 'chart.js';
+import { BaseChartDirective } from 'ng2-charts';
+import { firstValueFrom } from 'rxjs';
+import { ApiError } from '../../core/api-error';
 import { AuthStore } from '../../core/auth/auth-store';
+import { FinanceApi } from '../../core/finance-api';
+import {
+  currentMonthKeyIn,
+  currencyFractionDigits,
+  formatDelta,
+  formatMoney,
+  formatMoneyCompact,
+  formatMonth,
+  formatPercent,
+  formatShortMonth,
+  shiftMonth,
+} from '../../core/money';
+import { DashboardResponse } from '../../core/models';
+import { ThemeService } from '../../core/theme.service';
+
+Chart.register(...registerables);
 
 @Component({
   selector: 'app-overview-page',
-  imports: [RouterLink],
+  imports: [RouterLink, BaseChartDirective],
+  templateUrl: './overview-page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
-    <div class="mx-auto max-w-6xl">
-      <header class="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p class="text-sm font-medium text-accent">Overview</p>
-          <h1 class="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">
-            {{ greeting() }}, {{ firstName() }}
-          </h1>
-          <p class="mt-1.5 text-sm text-ink-muted">{{ today }}</p>
-        </div>
-        <span class="badge border border-line bg-surface text-ink-muted">
-          <span class="size-1.5 rounded-full bg-accent" aria-hidden="true"></span>
-          Phase 1 · identity online
-        </span>
-      </header>
-
-      <section class="mt-8 grid gap-4 sm:grid-cols-3" aria-label="Monthly totals">
-        @for (card of cards; track card.label) {
-          <div class="card p-5">
-            <p class="text-sm font-medium text-ink-muted">{{ card.label }}</p>
-            <p class="mt-2 text-2xl font-semibold tracking-tight text-ink-muted/60">—</p>
-            <p class="mt-1 text-xs text-ink-muted">{{ card.caption }}</p>
-          </div>
-        }
-      </section>
-
-      <section class="mt-4 grid gap-4 lg:grid-cols-[1.6fr_1fr]">
-        <div class="card flex flex-col items-start p-6 sm:p-8">
-          <span
-            class="grid size-11 place-items-center rounded-xl bg-accent-soft text-accent-strong"
-            aria-hidden="true"
-          >
-            <svg
-              class="size-5.5"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.8"
-            >
-              <path d="M4 19V9m5 10V5m5 14v-7m5 7V8" stroke-linecap="round" />
-            </svg>
-          </span>
-          <h2 class="mt-4 text-lg font-semibold tracking-tight">Your workspace is ready</h2>
-          <p class="mt-1.5 max-w-md text-sm leading-relaxed text-ink-muted">
-            Sessions, profile settings, and per-user data isolation are live. Accounts,
-            transactions, budgets, and the analytics dashboard are the next slices of the build —
-            the database schema and API surface are already in place.
-          </p>
-          <div class="mt-5 flex flex-wrap gap-2">
-            <a routerLink="/settings" class="btn-primary">Review your settings</a>
-            <span class="badge border border-line bg-surface-muted text-ink-muted">
-              Transaction entry coming next
-            </span>
-          </div>
-        </div>
-
-        <div class="card p-6">
-          <h2 class="text-sm font-semibold uppercase tracking-wide text-ink-muted">What is live</h2>
-          <ul class="mt-4 space-y-3 text-sm">
-            @for (item of live; track item) {
-              <li class="flex items-start gap-2.5">
-                <span
-                  class="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-positive-soft text-positive"
-                  aria-hidden="true"
-                >
-                  <svg
-                    class="size-3"
-                    viewBox="0 0 16 16"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2.2"
-                  >
-                    <path d="M3.5 8.5l3 3 6-7" stroke-linecap="round" stroke-linejoin="round" />
-                  </svg>
-                </span>
-                <span class="text-ink-muted">{{ item }}</span>
-              </li>
-            }
-          </ul>
-        </div>
-      </section>
-
-      <p class="mt-8 text-xs text-ink-muted">
-        Base currency <span class="font-medium text-ink">{{ baseCurrency() }}</span> · seeded with a
-        starter category set so the first real entries stay organized.
-      </p>
-    </div>
-  `,
 })
 export class OverviewPage {
   private readonly auth = inject(AuthStore);
+  private readonly api = inject(FinanceApi);
+  private readonly theme = inject(ThemeService);
 
-  protected readonly today = new Intl.DateTimeFormat(undefined, {
-    weekday: 'long',
-    month: 'long',
-    day: 'numeric',
-    year: 'numeric',
-  }).format(new Date());
+  protected readonly month = signal(currentMonthKeyIn(this.auth.user()?.timezone));
+  protected readonly data = signal<DashboardResponse | null>(null);
+  protected readonly loading = signal(true);
+  protected readonly error = signal<string | null>(null);
 
+  protected readonly user = this.auth.user;
+  protected readonly currency = computed(() => this.auth.user()?.base_currency ?? 'USD');
+  protected readonly monthLabel = computed(() => formatMonth(this.month()));
   protected readonly firstName = computed(
     () => this.auth.user()?.display_name?.split(/\s+/)[0] ?? 'there',
   );
-
-  protected readonly cards = [
-    { label: 'Income this month', caption: 'Across all accounts' },
-    { label: 'Spending this month', caption: 'Excluding refunds' },
-    { label: 'Net cash flow', caption: 'Income minus spending' },
-  ];
-
-  protected readonly live = [
-    'Email + password registration and login',
-    'Short-lived access tokens with rotating refresh sessions',
-    'Profile, password, and account deletion controls',
-    'Per-user tenant isolation enforced in the database',
-    'Dark mode and an accessible, keyboard-first shell',
-  ];
-
   protected readonly greeting = computed(() => {
     const hour = new Date().getHours();
     if (hour < 12) {
@@ -133,6 +54,140 @@ export class OverviewPage {
     }
     return 'Good evening';
   });
+  protected readonly isEmpty = computed(() => {
+    const data = this.data();
+    return !!data && data.kpis.transaction_count === 0 && data.by_category.length === 0;
+  });
 
-  protected readonly baseCurrency = () => this.auth.user()?.base_currency ?? 'USD';
+  protected readonly chartData = computed<ChartData<'bar'>>(() => {
+    const points = this.data()?.cashflow ?? [];
+    const digits = currencyFractionDigits(this.currency());
+    const scale = 10 ** digits;
+    return {
+      labels: points.map((point) => formatShortMonth(point.month)),
+      datasets: [
+        {
+          label: 'Income',
+          data: points.map((point) => point.income_minor / scale),
+          backgroundColor: 'rgba(16, 185, 129, 0.85)',
+          hoverBackgroundColor: 'rgba(16, 185, 129, 1)',
+          borderRadius: 4,
+          maxBarThickness: 18,
+        },
+        {
+          label: 'Spending',
+          data: points.map((point) => point.expense_minor / scale),
+          backgroundColor: 'rgba(244, 63, 94, 0.75)',
+          hoverBackgroundColor: 'rgba(244, 63, 94, 0.95)',
+          borderRadius: 4,
+          maxBarThickness: 18,
+        },
+      ],
+    };
+  });
+
+  protected readonly chartOptions = computed<ChartConfiguration<'bar'>['options']>(() => {
+    this.theme.isDark();
+    const muted = this.cssColor('--ink-muted', '#667085');
+    const line = this.cssColor('--line', '#e4e7ec');
+    const currency = this.currency();
+    const scale = 10 ** currencyFractionDigits(currency);
+    const compact = new Intl.NumberFormat(undefined, {
+      notation: 'compact',
+      maximumFractionDigits: 1,
+    });
+    return {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: {
+          position: 'bottom',
+          labels: { color: muted, usePointStyle: true, boxWidth: 8, padding: 18 },
+        },
+        tooltip: {
+          callbacks: {
+            label: (context) =>
+              `${context.dataset.label}: ${formatMoney(
+                Math.round(Number(context.raw) * scale),
+                currency,
+              )}`,
+          },
+        },
+      },
+      scales: {
+        x: {
+          grid: { display: false },
+          border: { display: false },
+          ticks: { color: muted, maxRotation: 0, autoSkipPadding: 12 },
+        },
+        y: {
+          beginAtZero: true,
+          grid: { color: line },
+          border: { display: false },
+          ticks: {
+            color: muted,
+            callback: (value) => compact.format(Number(value)),
+          },
+        },
+      },
+    };
+  });
+
+  protected readonly formatMoney = formatMoney;
+  protected readonly formatMoneyCompact = formatMoneyCompact;
+  protected readonly formatPercent = formatPercent;
+  protected readonly formatDelta = formatDelta;
+
+  protected readonly formatPoints = (value: number | null): string =>
+    value === null ? 'No prior data' : `${value > 0 ? '+' : ''}${(value * 100).toFixed(1)} pp`;
+
+  constructor() {
+    void this.load();
+  }
+
+  protected async load(): Promise<void> {
+    this.loading.set(true);
+    this.error.set(null);
+    try {
+      this.data.set(await firstValueFrom(this.api.dashboard(this.month())));
+    } catch (error) {
+      this.error.set(ApiError.from(error).message);
+    } finally {
+      this.loading.set(false);
+    }
+  }
+
+  protected changeMonth(value: string): void {
+    if (!value) {
+      return;
+    }
+    this.month.set(value);
+    void this.load();
+  }
+
+  protected shiftMonth(delta: number): void {
+    this.month.set(shiftMonth(this.month(), delta));
+    void this.load();
+  }
+
+  protected deltaTone(value: number | null, invert = false): string {
+    if (value === null || value === 0) {
+      return 'text-ink-muted';
+    }
+    const good = invert ? value < 0 : value > 0;
+    return good ? 'text-positive' : 'text-negative';
+  }
+
+  protected categoryWidth(share: number): string {
+    return `${Math.max(share * 100, 1.5)}%`;
+  }
+
+  private cssColor(variable: string, fallback: string): string {
+    if (typeof window === 'undefined') {
+      return fallback;
+    }
+    const value = getComputedStyle(document.documentElement).getPropertyValue(variable).trim();
+    return value || fallback;
+  }
 }

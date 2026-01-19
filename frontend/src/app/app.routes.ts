@@ -14,6 +14,26 @@ export const routes: Routes = [
           import('./features/dashboard/overview-page').then((module) => module.OverviewPage),
       },
       {
+        path: 'transactions',
+        title: 'Transactions · Ledgerly',
+        loadComponent: () =>
+          import('./features/transactions/transactions-page').then(
+            (module) => module.TransactionsPage,
+          ),
+      },
+      {
+        path: 'accounts',
+        title: 'Accounts · Ledgerly',
+        loadComponent: () =>
+          import('./features/accounts/accounts-page').then((module) => module.AccountsPage),
+      },
+      {
+        path: 'categories',
+        title: 'Categories · Ledgerly',
+        loadComponent: () =>
+          import('./features/categories/categories-page').then((module) => module.CategoriesPage),
+      },
+      {
         path: 'settings',
         title: 'Settings · Ledgerly',
         loadComponent: () =>
