@@ -1,14 +1,31 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpParams, HttpResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import {
   Account,
   AccountPayload,
   AccountUpdatePayload,
+  BudgetItem,
+  BudgetResponse,
+  BudgetSuggestionsResponse,
+  BudgetUpsertPayload,
   Category,
   CategoryKind,
   CategoryPayload,
+  ContributionDeleteResponse,
+  ContributionPayload,
   DashboardResponse,
+  Goal,
+  GoalContribution,
+  GoalDetail,
+  GoalPayload,
+  GoalUpdatePayload,
+  ImportBatch,
+  ImportBatchSummary,
+  ImportCommitResponse,
+  ImportDetail,
+  ImportMappingPayload,
+  ImportUndoResponse,
   Tag,
   TagPayload,
   Transaction,
@@ -113,6 +130,125 @@ export class FinanceApi {
   dashboard(month: string): Observable<DashboardResponse> {
     return this.http.get<DashboardResponse>('/api/v1/analytics/dashboard', {
       params: new HttpParams().set('month', month),
+    });
+  }
+
+  budgets(month: string): Observable<BudgetResponse> {
+    return this.http.get<BudgetResponse>('/api/v1/budgets', {
+      params: new HttpParams().set('month', month),
+    });
+  }
+
+  budgetSuggestions(month: string): Observable<BudgetSuggestionsResponse> {
+    return this.http.get<BudgetSuggestionsResponse>('/api/v1/budgets/suggestions', {
+      params: new HttpParams().set('month', month),
+    });
+  }
+
+  upsertBudget(payload: BudgetUpsertPayload): Observable<BudgetItem> {
+    return this.http.post<BudgetItem>('/api/v1/budgets', payload);
+  }
+
+  deleteBudget(id: string): Observable<void> {
+    return this.http.delete<void>(`/api/v1/budgets/${id}`);
+  }
+
+  goals(includeArchived = false): Observable<Goal[]> {
+    return this.http.get<Goal[]>('/api/v1/goals', {
+      params: new HttpParams().set('include_archived', includeArchived),
+    });
+  }
+
+  goal(id: string): Observable<GoalDetail> {
+    return this.http.get<GoalDetail>(`/api/v1/goals/${id}`);
+  }
+
+  createGoal(payload: GoalPayload): Observable<GoalDetail> {
+    return this.http.post<GoalDetail>('/api/v1/goals', payload);
+  }
+
+  updateGoal(id: string, payload: GoalUpdatePayload): Observable<GoalDetail> {
+    return this.http.patch<GoalDetail>(`/api/v1/goals/${id}`, payload);
+  }
+
+  archiveGoal(id: string): Observable<GoalDetail> {
+    return this.http.post<GoalDetail>(`/api/v1/goals/${id}/archive`, {});
+  }
+
+  deleteGoal(id: string): Observable<void> {
+    return this.http.delete<void>(`/api/v1/goals/${id}`);
+  }
+
+  addContribution(goalId: string, payload: ContributionPayload): Observable<GoalContribution> {
+    return this.http.post<GoalContribution>(`/api/v1/goals/${goalId}/contributions`, payload);
+  }
+
+  updateContribution(
+    goalId: string,
+    contributionId: string,
+    payload: Partial<ContributionPayload>,
+  ): Observable<GoalContribution> {
+    return this.http.patch<GoalContribution>(
+      `/api/v1/goals/${goalId}/contributions/${contributionId}`,
+      payload,
+    );
+  }
+
+  deleteContribution(
+    goalId: string,
+    contributionId: string,
+  ): Observable<ContributionDeleteResponse> {
+    return this.http.delete<ContributionDeleteResponse>(
+      `/api/v1/goals/${goalId}/contributions/${contributionId}`,
+    );
+  }
+
+  importHistory(): Observable<ImportBatchSummary[]> {
+    return this.http.get<ImportBatchSummary[]>('/api/v1/imports');
+  }
+
+  importBatch(id: string, page = 1, pageSize = 50): Observable<ImportDetail> {
+    return this.http.get<ImportDetail>(`/api/v1/imports/${id}`, {
+      params: new HttpParams().set('rows_page', page).set('rows_page_size', pageSize),
+    });
+  }
+
+  uploadImport(
+    file: File,
+    accountId: string,
+    encoding?: string,
+    delimiter?: string,
+  ): Observable<ImportBatch> {
+    const body = new FormData();
+    body.append('file', file);
+    body.append('account_id', accountId);
+    if (encoding) {
+      body.append('encoding', encoding);
+    }
+    if (delimiter) {
+      body.append('delimiter', delimiter);
+    }
+    return this.http.post<ImportBatch>('/api/v1/imports', body);
+  }
+
+  updateImportMapping(id: string, payload: ImportMappingPayload): Observable<ImportBatch> {
+    return this.http.put<ImportBatch>(`/api/v1/imports/${id}/mapping`, payload);
+  }
+
+  commitImport(id: string): Observable<ImportCommitResponse> {
+    return this.http.post<ImportCommitResponse>(`/api/v1/imports/${id}/commit`, {});
+  }
+
+  undoImport(id: string): Observable<ImportUndoResponse> {
+    return this.http.post<ImportUndoResponse>(`/api/v1/imports/${id}/undo`, {});
+  }
+
+  exportTransactionsCsv(filters: TransactionFilters): Observable<HttpResponse<Blob>> {
+    const { page: _page, page_size: _pageSize, sort: _sort, ...exportFilters } = filters;
+    return this.http.get('/api/v1/exports/transactions.csv', {
+      params: this.toParams(exportFilters),
+      observe: 'response',
+      responseType: 'blob',
     });
   }
 

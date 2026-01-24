@@ -69,9 +69,10 @@ class Unprocessable(DomainError):
         self,
         message: str,
         *,
+        code: str | None = None,
         details: list[ErrorDetail] | None = None,
     ) -> None:
-        super().__init__(message, details=details)
+        super().__init__(message, code=code, details=details)
 
 
 class PayloadTooLarge(DomainError):

@@ -17,6 +17,7 @@ dist/
 .angular/
 .vite/
 playwright-report/
+e2e-results/
 test-results/
 blob-report/
 

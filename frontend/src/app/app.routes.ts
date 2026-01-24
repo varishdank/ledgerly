@@ -22,6 +22,24 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'budgets',
+        title: 'Budgets · Ledgerly',
+        loadComponent: () =>
+          import('./features/budgets/budgets-page').then((module) => module.BudgetsPage),
+      },
+      {
+        path: 'goals',
+        title: 'Goals · Ledgerly',
+        loadComponent: () =>
+          import('./features/goals/goals-page').then((module) => module.GoalsPage),
+      },
+      {
+        path: 'import',
+        title: 'Import · Ledgerly',
+        loadComponent: () =>
+          import('./features/import/import-page').then((module) => module.ImportPage),
+      },
+      {
         path: 'accounts',
         title: 'Accounts · Ledgerly',
         loadComponent: () =>

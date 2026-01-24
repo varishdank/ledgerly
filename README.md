@@ -5,9 +5,8 @@ track savings goals, and understand spending through a fast, accessible dashboar
 
 **Stack:** Angular · TypeScript · Python · FastAPI · Pydantic · PostgreSQL · Docker Compose · JWT
 
-> Status: Phase 2 (ledger) complete — accounts, categories, tags, transactions,
-> filtering, and the analytics dashboard are live. Monthly budgets, savings goals,
-> and CSV import/export land in Phase 3. See `docs/specs/04-roadmap.md`.
+> Status: Phase 3 (planning) complete — monthly budgets, savings goals,
+> and CSV import/export are live. See `docs/specs/04-roadmap.md`.
 
 ---
 
@@ -41,6 +40,13 @@ Or create your own account at `/register`.
 - **Accounts** — derived balances, opening balances, archive/restore, colour coding.
 - **Categories & tags** — seeded defaults plus your own, archive-only categories,
   and cross-cutting tags that detach cleanly when deleted.
+- **Budgets** — per-category monthly limits with live spend, overspend flags,
+  and suggestions from your trailing three-month average.
+- **Goals** — savings goals with a progress ring, pace against the deadline,
+  and a full contribution log.
+- **CSV import/export** — an import wizard (encoding/delimiter detection,
+  column mapping incl. debit/credit and decimal commas, preview with
+  duplicate detection, commit/undo) and filtered, Excel-friendly export.
 
 > Requires Docker Desktop (or Docker Engine + Compose v2). First build takes a few minutes.
 
@@ -109,8 +115,9 @@ cd backend && uv run pytest
 # frontend unit
 cd frontend && npm run test -- --watch=false
 
-# end-to-end (once Playwright specs land)
-cd frontend && npx playwright test
+# end-to-end (Playwright against the Compose stack)
+docker compose up --build -d
+cd frontend && npm run e2e:install && npm run test:e2e
 ```
 
 ---

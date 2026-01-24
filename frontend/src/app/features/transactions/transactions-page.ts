@@ -72,6 +72,7 @@ export class TransactionsPage {
   protected readonly result = signal<TransactionListResponse | null>(null);
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
+  protected readonly exporting = signal(false);
 
   protected readonly formOpen = signal(false);
   protected readonly editingId = signal<string | null>(null);
@@ -177,6 +178,17 @@ export class TransactionsPage {
   protected async load(): Promise<void> {
     this.loading.set(true);
     this.error.set(null);
+    const filters = this.buildFilters();
+    try {
+      this.result.set(await firstValueFrom(this.api.transactions(filters)));
+    } catch (error) {
+      this.error.set(ApiError.from(error).message);
+    } finally {
+      this.loading.set(false);
+    }
+  }
+
+  private buildFilters(): TransactionFilters {
     const month = this.month();
     const filters: TransactionFilters = {
       date_from: monthStart(month),
@@ -200,12 +212,29 @@ export class TransactionsPage {
     if (this.searchTerm()) {
       filters.q = this.searchTerm();
     }
+    return filters;
+  }
+
+  protected async exportCsv(): Promise<void> {
+    this.exporting.set(true);
     try {
-      this.result.set(await firstValueFrom(this.api.transactions(filters)));
+      const response = await firstValueFrom(this.api.exportTransactionsCsv(this.buildFilters()));
+      const blob = response.body ?? new Blob();
+      const disposition = response.headers.get('content-disposition') ?? '';
+      const filename =
+        /filename="?([^";]+)"?/.exec(disposition)?.[1] ?? 'ledgerly-transactions.csv';
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      link.click();
+      URL.revokeObjectURL(url);
+      const count = response.headers.get('x-total-count');
+      this.toast.success(count ? `Exported ${count} transactions.` : 'Transactions exported.');
     } catch (error) {
-      this.error.set(ApiError.from(error).message);
+      this.toast.error(ApiError.from(error).message);
     } finally {
-      this.loading.set(false);
+      this.exporting.set(false);
     }
   }
 

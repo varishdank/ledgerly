@@ -1,0 +1,673 @@
+<div class="mx-auto max-w-6xl">
+  <header class="flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <p class="text-sm font-medium text-accent">Import</p>
+      <h1 class="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">
+        Bring your bank file in
+      </h1>
+      <p class="mt-1.5 max-w-2xl text-sm text-ink-muted">
+        Upload a CSV, confirm how the columns map, and review every row before it touches your
+        ledger. Duplicates are detected by account, date, amount, and description.
+      </p>
+    </div>
+    @if (step() !== 1) {
+      <button type="button" class="btn-secondary" (click)="startOver()">Start a new import</button>
+    }
+  </header>
+
+  <ol class="mt-6 grid gap-2 sm:grid-cols-4" aria-label="Import steps">
+    @for (
+      item of [
+        { number: 1, label: 'Upload' },
+        { number: 2, label: 'Map columns' },
+        { number: 3, label: 'Review' },
+        { number: 4, label: 'Done' },
+      ];
+      track item.number
+    ) {
+      <li
+        class="flex items-center gap-2 rounded-xl border px-3 py-2 text-sm"
+        [class]="
+          step() === item.number
+            ? 'border-accent bg-accent-soft font-semibold text-accent-strong'
+            : step() > item.number
+              ? 'border-line bg-surface text-ink-muted'
+              : 'border-line bg-surface text-ink-muted'
+        "
+      >
+        <span
+          class="grid size-6 shrink-0 place-items-center rounded-full text-xs font-semibold"
+          [class]="
+            step() >= item.number ? 'bg-accent text-white' : 'bg-surface-muted text-ink-muted'
+          "
+          >{{ step() > item.number ? '✓' : item.number }}</span
+        >
+        {{ item.label }}
+      </li>
+    }
+  </ol>
+
+  @if (step() === 1) {
+    <section class="card mt-6 p-5 sm:p-6" aria-labelledby="upload-title">
+      <h2 id="upload-title" class="text-base font-semibold">Upload a file</h2>
+      <p class="mt-1 text-sm text-ink-muted">
+        CSV or TXT, up to 5 MB and 20,000 rows. The first row is treated as a header when one is
+        detected.
+      </p>
+
+      @if (!hasAccounts()) {
+        <div
+          class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warning/30 bg-warning/10 px-4 py-3 text-sm"
+        >
+          <p class="font-medium">Create an active account before importing.</p>
+          <a routerLink="/accounts" class="btn-secondary h-8 px-3 text-xs">Go to accounts</a>
+        </div>
+      }
+
+      @if (uploadError(); as message) {
+        <p
+          class="mt-4 rounded-lg border border-negative/30 bg-negative-soft px-3 py-2 text-sm font-medium text-negative"
+          role="alert"
+        >
+          {{ message }}
+        </p>
+      }
+
+      <form class="mt-5 space-y-4" [formGroup]="uploadForm" (ngSubmit)="upload()">
+        <div>
+          <label class="label" for="import-file">File</label>
+          <label
+            class="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line bg-surface-muted/40 px-4 py-8 text-center transition-colors hover:border-accent hover:bg-accent-soft/40"
+          >
+            <svg
+              class="size-7 text-ink-muted"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+            >
+              <path d="M12 16V4m0 0L8 8m4-4l4 4" stroke-linecap="round" stroke-linejoin="round" />
+              <path d="M5 15v3a2 2 0 002 2h10a2 2 0 002-2v-3" stroke-linecap="round" />
+            </svg>
+            <span class="text-sm font-medium">
+              {{ file()?.name ?? 'Choose a CSV file' }}
+            </span>
+            <span class="text-xs text-ink-muted">
+              {{
+                file()
+                  ? (file()!.size / 1024).toFixed(1) + ' KB'
+                  : 'or drop it here from your file picker'
+              }}
+            </span>
+            <input
+              id="import-file"
+              type="file"
+              accept=".csv,.txt,text/csv,text/plain"
+              class="sr-only"
+              (change)="onFileChange($event)"
+            />
+          </label>
+        </div>
+
+        <div class="grid gap-4 sm:grid-cols-3">
+          <div>
+            <label class="label" for="import-account">Account</label>
+            <select id="import-account" class="field" formControlName="account_id">
+              @for (account of activeAccounts(); track account.id) {
+                <option [value]="account.id">{{ account.name }}</option>
+              }
+            </select>
+          </div>
+          <div>
+            <label class="label" for="import-encoding">Encoding</label>
+            <select id="import-encoding" class="field" formControlName="encoding">
+              <option value="">Detect automatically</option>
+              <option value="utf-8">UTF-8</option>
+              <option value="utf-16">UTF-16</option>
+              <option value="windows-1252">Windows-1252</option>
+            </select>
+          </div>
+          <div>
+            <label class="label" for="import-delimiter">Delimiter</label>
+            <select id="import-delimiter" class="field" formControlName="delimiter">
+              <option value="">Detect automatically</option>
+              <option value=",">Comma</option>
+              <option value=";">Semicolon</option>
+              <option [value]="'\t'">Tab</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="flex justify-end pt-1">
+          <button type="submit" class="btn-primary" [disabled]="uploading() || !hasAccounts()">
+            {{ uploading() ? 'Analyzing…' : 'Analyze file' }}
+          </button>
+        </div>
+      </form>
+    </section>
+  } @else if (step() === 2) {
+    @if (batch(); as batch) {
+      <section class="card mt-6 p-5 sm:p-6" aria-labelledby="mapping-title">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 id="mapping-title" class="text-base font-semibold">Map the columns</h2>
+            <p class="mt-1 text-sm text-ink-muted">
+              {{ batch.filename }} · {{ batch.row_count }} rows · {{ batch.account.name }}
+            </p>
+          </div>
+          <span class="badge"
+            >{{ batch.detected.encoding }} · {{ delimiterLabel(batch.detected.delimiter) }}</span
+          >
+        </div>
+
+        @if (batch.warnings.length > 0) {
+          <ul
+            class="mt-3 space-y-1 rounded-lg border border-line bg-surface-muted/40 px-3 py-2 text-xs text-ink-muted"
+          >
+            @for (warning of batch.warnings; track warning) {
+              <li>{{ warning }}</li>
+            }
+          </ul>
+        }
+
+        @if (mappingError(); as message) {
+          <p
+            class="mt-4 rounded-lg border border-negative/30 bg-negative-soft px-3 py-2 text-sm font-medium text-negative"
+            role="alert"
+          >
+            {{ message }}
+          </p>
+        }
+
+        <form class="mt-5 space-y-5" [formGroup]="mappingForm" (ngSubmit)="validateMapping()">
+          <div class="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label class="label" for="map-date">Date column</label>
+              <select id="map-date" class="field" formControlName="date">
+                <option value="">Choose a column</option>
+                @for (column of columns(); track column) {
+                  <option [value]="column">{{ column }}</option>
+                }
+              </select>
+            </div>
+            <div>
+              <label class="label" for="map-description">Description column</label>
+              <select id="map-description" class="field" formControlName="description">
+                <option value="">Choose a column</option>
+                @for (column of columns(); track column) {
+                  <option [value]="column">{{ column }}</option>
+                }
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <span class="label">Amount layout</span>
+            <div class="inline-flex rounded-xl border border-line bg-surface p-1">
+              <button
+                type="button"
+                class="rounded-lg px-3 py-1.5 text-sm font-medium"
+                [class]="
+                  mappingForm.controls.mode.value === 'amount'
+                    ? 'bg-accent text-white'
+                    : 'text-ink-muted hover:text-ink'
+                "
+                (click)="setMode('amount')"
+              >
+                Single amount
+              </button>
+              <button
+                type="button"
+                class="rounded-lg px-3 py-1.5 text-sm font-medium"
+                [class]="
+                  mappingForm.controls.mode.value === 'debit_credit'
+                    ? 'bg-accent text-white'
+                    : 'text-ink-muted hover:text-ink'
+                "
+                (click)="setMode('debit_credit')"
+              >
+                Debit &amp; credit
+              </button>
+            </div>
+          </div>
+
+          @if (mappingForm.controls.mode.value === 'amount') {
+            <div class="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label class="label" for="map-amount">Amount column</label>
+                <select id="map-amount" class="field" formControlName="amount">
+                  <option value="">Choose a column</option>
+                  @for (column of columns(); track column) {
+                    <option [value]="column">{{ column }}</option>
+                  }
+                </select>
+              </div>
+              <div>
+                <label class="label" for="map-sign">Sign convention</label>
+                <select id="map-sign" class="field" formControlName="sign_convention">
+                  <option value="signed">Signed: positive income, negative expense</option>
+                  <option value="negative_is_expense">Unsigned values are expenses</option>
+                </select>
+              </div>
+            </div>
+          } @else {
+            <div class="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label class="label" for="map-debit">Debit column (expense)</label>
+                <select id="map-debit" class="field" formControlName="debit">
+                  <option value="">Choose a column</option>
+                  @for (column of columns(); track column) {
+                    <option [value]="column">{{ column }}</option>
+                  }
+                </select>
+              </div>
+              <div>
+                <label class="label" for="map-credit">Credit column (income)</label>
+                <select id="map-credit" class="field" formControlName="credit">
+                  <option value="">Choose a column</option>
+                  @for (column of columns(); track column) {
+                    <option [value]="column">{{ column }}</option>
+                  }
+                </select>
+              </div>
+            </div>
+          }
+
+          <div class="grid gap-4 sm:grid-cols-3">
+            <div>
+              <label class="label" for="map-date-format">Date format</label>
+              <select id="map-date-format" class="field" formControlName="date_format">
+                @for (item of dateFormats; track item) {
+                  <option [value]="item">{{ item }}</option>
+                }
+              </select>
+            </div>
+            <div>
+              <label class="label" for="map-decimal">Decimal separator</label>
+              <select id="map-decimal" class="field" formControlName="decimal_separator">
+                <option value=".">Dot (1,234.56)</option>
+                <option value=",">Comma (1.234,56)</option>
+              </select>
+            </div>
+            <div>
+              <label class="label" for="map-category"
+                >Category column <span class="font-normal text-ink-muted">(optional)</span></label
+              >
+              <select id="map-category" class="field" formControlName="category">
+                <option value="">Use a fallback category</option>
+                @for (column of columns(); track column) {
+                  <option [value]="column">{{ column }}</option>
+                }
+              </select>
+            </div>
+          </div>
+
+          <div class="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label class="label" for="map-default-category">
+                Fallback category
+                <span class="font-normal text-ink-muted">(used when no category matches)</span>
+              </label>
+              <select id="map-default-category" class="field" formControlName="default_category_id">
+                <option value="">Other / Other Income by kind</option>
+                @for (category of categories(); track category.id) {
+                  <option [value]="category.id">{{ categoryLabel(category) }}</option>
+                }
+              </select>
+              <p class="hint">
+                Income rows still use an income category even if the fallback is an expense.
+              </p>
+            </div>
+          </div>
+
+          <div class="flex justify-end gap-2 pt-1">
+            <button type="button" class="btn-secondary" (click)="startOver()">Cancel</button>
+            <button type="submit" class="btn-primary" [disabled]="mappingSaving()">
+              {{ mappingSaving() ? 'Validating…' : 'Validate mapping' }}
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <section class="card mt-4 overflow-hidden" aria-labelledby="suggested-preview-title">
+        <div class="border-b border-line px-5 py-4 sm:px-6">
+          <h2 id="suggested-preview-title" class="text-sm font-semibold">Suggested preview</h2>
+          <p class="mt-0.5 text-xs text-ink-muted">
+            The first {{ preview().length }} rows as they would import with the suggested mapping.
+          </p>
+        </div>
+        @if (preview().length === 0) {
+          <p class="px-5 py-6 text-sm text-ink-muted">No data rows were detected.</p>
+        } @else {
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+              <thead class="border-b border-line text-xs uppercase tracking-wide text-ink-muted">
+                <tr>
+                  <th class="px-4 py-2 font-medium">#</th>
+                  <th class="px-4 py-2 font-medium">Date</th>
+                  <th class="px-4 py-2 font-medium">Description</th>
+                  <th class="px-4 py-2 font-medium">Category</th>
+                  <th class="px-4 py-2 text-right font-medium">Amount</th>
+                  <th class="px-4 py-2 font-medium">Status</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-line">
+                @for (row of preview(); track row.row_number) {
+                  <tr>
+                    <td class="px-4 py-2 text-ink-muted tabular-nums">{{ row.row_number }}</td>
+                    <td class="px-4 py-2 tabular-nums">
+                      {{ row.date ? formatDate(row.date) : '—' }}
+                    </td>
+                    <td class="max-w-64 truncate px-4 py-2">{{ row.description ?? '—' }}</td>
+                    <td class="px-4 py-2 text-ink-muted">{{ row.category_name ?? '—' }}</td>
+                    <td class="px-4 py-2 text-right tabular-nums">{{ signedRowAmount(row) }}</td>
+                    <td class="px-4 py-2">
+                      <span
+                        class="rounded-full px-2 py-0.5 text-[11px] font-medium"
+                        [class]="rowTone(row.status)"
+                        >{{ rowLabel(row.status) }}</span
+                      >
+                      @if (row.errors.length > 0) {
+                        <p class="mt-1 text-xs text-negative">{{ rowErrors(row) }}</p>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+    }
+  } @else if (step() === 3) {
+    @if (batch(); as batch) {
+      <section class="card mt-6 p-5 sm:p-6" aria-labelledby="review-title">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 id="review-title" class="text-base font-semibold">Review before committing</h2>
+            <p class="mt-1 text-sm text-ink-muted">
+              {{ batch.filename }} · {{ batch.account.name }}
+            </p>
+          </div>
+          <span
+            class="rounded-full px-2 py-0.5 text-[11px] font-medium"
+            [class]="statusTone(batch.status)"
+          >
+            {{ statusLabel(batch.status) }}
+          </span>
+        </div>
+
+        <div class="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          @for (
+            stat of [
+              { label: 'Rows', value: batch.row_count, tone: 'text-ink' },
+              { label: 'Valid', value: batch.valid_count, tone: 'text-positive' },
+              { label: 'Duplicates', value: batch.duplicate_count, tone: 'text-warning' },
+              { label: 'Invalid', value: batch.invalid_count, tone: 'text-negative' },
+            ];
+            track stat.label
+          ) {
+            <div class="rounded-xl border border-line px-4 py-3">
+              <p class="text-xs font-medium uppercase tracking-wide text-ink-muted">
+                {{ stat.label }}
+              </p>
+              <p class="mt-1 text-xl font-semibold tabular-nums" [class]="stat.tone">
+                {{ stat.value }}
+              </p>
+            </div>
+          }
+        </div>
+
+        @if (batch.invalid_count > 0) {
+          <p class="mt-4 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-sm">
+            Invalid rows are skipped. Fix the file and re-import them later if needed.
+          </p>
+        }
+
+        @if (preview().length > 0) {
+          <div class="mt-5 overflow-x-auto rounded-xl border border-line">
+            <table class="w-full text-left text-sm">
+              <thead
+                class="border-b border-line bg-surface-muted/40 text-xs uppercase tracking-wide text-ink-muted"
+              >
+                <tr>
+                  <th class="px-4 py-2 font-medium">#</th>
+                  <th class="px-4 py-2 font-medium">Date</th>
+                  <th class="px-4 py-2 font-medium">Description</th>
+                  <th class="px-4 py-2 font-medium">Category</th>
+                  <th class="px-4 py-2 text-right font-medium">Amount</th>
+                  <th class="px-4 py-2 font-medium">Status</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-line">
+                @for (row of preview(); track row.row_number) {
+                  <tr>
+                    <td class="px-4 py-2 text-ink-muted tabular-nums">{{ row.row_number }}</td>
+                    <td class="px-4 py-2 tabular-nums">
+                      {{ row.date ? formatDate(row.date) : '—' }}
+                    </td>
+                    <td class="max-w-64 truncate px-4 py-2">{{ row.description ?? '—' }}</td>
+                    <td class="px-4 py-2 text-ink-muted">{{ row.category_name ?? '—' }}</td>
+                    <td class="px-4 py-2 text-right tabular-nums">{{ signedRowAmount(row) }}</td>
+                    <td class="px-4 py-2">
+                      <span
+                        class="rounded-full px-2 py-0.5 text-[11px] font-medium"
+                        [class]="rowTone(row.status)"
+                        >{{ rowLabel(row.status) }}</span
+                      >
+                      @if (row.errors.length > 0) {
+                        <p class="mt-1 text-xs text-negative">{{ rowErrors(row) }}</p>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+
+        <div class="mt-5 flex flex-wrap justify-end gap-2">
+          <button type="button" class="btn-secondary" (click)="backToMapping()">
+            Back to mapping
+          </button>
+          <button type="button" class="btn-primary" [disabled]="committing()" (click)="commit()">
+            {{ committing() ? 'Importing…' : 'Import ' + batch.valid_count + ' rows' }}
+          </button>
+        </div>
+      </section>
+    }
+  } @else if (step() === 4) {
+    @if (batch(); as batch) {
+      <section class="card mt-6 p-5 sm:p-6" aria-labelledby="done-title">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 id="done-title" class="text-base font-semibold">Import complete</h2>
+            <p class="mt-1 text-sm text-ink-muted">
+              {{ batch.filename }} · {{ batch.account.name }}
+            </p>
+          </div>
+          @if (batch.undone_at) {
+            <span
+              class="rounded-full bg-warning/10 px-2 py-0.5 text-[11px] font-medium text-warning"
+              >Undone</span
+            >
+          } @else {
+            <span
+              class="rounded-full bg-positive-soft px-2 py-0.5 text-[11px] font-medium text-positive"
+              >Committed</span
+            >
+          }
+        </div>
+
+        <div class="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <div class="rounded-xl border border-line px-4 py-3">
+            <p class="text-xs font-medium uppercase tracking-wide text-ink-muted">Imported</p>
+            <p class="mt-1 text-xl font-semibold tabular-nums text-positive">
+              {{ batch.imported_count }}
+            </p>
+          </div>
+          <div class="rounded-xl border border-line px-4 py-3">
+            <p class="text-xs font-medium uppercase tracking-wide text-ink-muted">
+              Duplicates skipped
+            </p>
+            <p class="mt-1 text-xl font-semibold tabular-nums text-warning">
+              {{ batch.duplicate_count }}
+            </p>
+          </div>
+          <div class="rounded-xl border border-line px-4 py-3">
+            <p class="text-xs font-medium uppercase tracking-wide text-ink-muted">
+              Invalid skipped
+            </p>
+            <p class="mt-1 text-xl font-semibold tabular-nums text-negative">
+              {{ batch.error_count }}
+            </p>
+          </div>
+        </div>
+
+        <p class="mt-4 text-sm text-ink-muted">
+          Committed {{ formatTimestamp(batch.committed_at) }}.
+          @if (commitResult(); as result) {
+            {{ result.row_count }} rows were processed.
+          }
+        </p>
+
+        <div class="mt-5 flex flex-wrap justify-end gap-2">
+          @if (canUndo(batch)) {
+            <button
+              type="button"
+              class="btn-secondary"
+              [disabled]="undoing() === batch.id"
+              (click)="undoBatch(batch)"
+            >
+              {{ undoing() === batch.id ? 'Undoing…' : 'Undo this import' }}
+            </button>
+          }
+          <a routerLink="/transactions" class="btn-secondary">View transactions</a>
+          <button type="button" class="btn-primary" (click)="startOver()">
+            Import another file
+          </button>
+        </div>
+      </section>
+    }
+  }
+
+  <section class="mt-8" aria-labelledby="history-title">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <h2 id="history-title" class="text-base font-semibold">Import history</h2>
+      <button type="button" class="btn-ghost h-8 px-3 text-xs" (click)="loadHistory()">
+        Refresh
+      </button>
+    </div>
+
+    @if (historyError(); as message) {
+      <div
+        class="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-negative/30 bg-negative-soft px-4 py-3 text-sm text-negative"
+        role="alert"
+      >
+        <p class="font-medium">{{ message }}</p>
+        <button type="button" class="btn-secondary h-8 px-3 text-xs" (click)="loadHistory()">
+          Retry
+        </button>
+      </div>
+    } @else if (historyLoading()) {
+      <div class="card mt-3 animate-pulse space-y-3 p-5" aria-hidden="true">
+        <div class="h-4 w-40 rounded bg-surface-muted"></div>
+        <div class="h-4 w-full rounded bg-surface-muted"></div>
+        <div class="h-4 w-2/3 rounded bg-surface-muted"></div>
+      </div>
+    } @else if (history().length === 0) {
+      <div class="card mt-3 px-6 py-10 text-center">
+        <p class="text-sm font-medium">No imports yet</p>
+        <p class="mt-1 text-sm text-ink-muted">
+          Your uploads, counts, and undo actions will appear here.
+        </p>
+      </div>
+    } @else {
+      <div class="card mt-3 overflow-x-auto">
+        <table class="w-full min-w-[54rem] text-left text-sm">
+          <thead class="border-b border-line text-xs uppercase tracking-wide text-ink-muted">
+            <tr>
+              <th class="px-4 py-3 font-medium">File</th>
+              <th class="px-4 py-3 font-medium">Account</th>
+              <th class="px-4 py-3 font-medium">Uploaded</th>
+              <th class="px-4 py-3 text-right font-medium">Rows</th>
+              <th class="px-4 py-3 text-right font-medium">Imported</th>
+              <th class="px-4 py-3 text-right font-medium">Dupes</th>
+              <th class="px-4 py-3 text-right font-medium">Errors</th>
+              <th class="px-4 py-3 font-medium">Status</th>
+              <th class="px-4 py-3 text-right font-medium">Actions</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-line">
+            @for (item of history(); track item.id) {
+              <tr>
+                <td class="max-w-56 px-4 py-3">
+                  <p class="truncate font-medium">{{ item.filename }}</p>
+                  <p class="text-xs text-ink-muted">
+                    {{
+                      item.committed_at
+                        ? 'Committed ' + formatTimestamp(item.committed_at)
+                        : formatTimestamp(item.created_at)
+                    }}
+                  </p>
+                </td>
+                <td class="px-4 py-3 text-ink-muted">{{ item.account.name }}</td>
+                <td class="px-4 py-3 text-ink-muted">{{ formatTimestamp(item.created_at) }}</td>
+                <td class="px-4 py-3 text-right tabular-nums">{{ item.row_count }}</td>
+                <td class="px-4 py-3 text-right tabular-nums">{{ item.imported_count }}</td>
+                <td class="px-4 py-3 text-right tabular-nums">{{ item.duplicate_count }}</td>
+                <td class="px-4 py-3 text-right tabular-nums">{{ item.error_count }}</td>
+                <td class="px-4 py-3">
+                  <div class="flex flex-wrap gap-1">
+                    <span
+                      class="rounded-full px-2 py-0.5 text-[11px] font-medium"
+                      [class]="statusTone(item.status)"
+                      >{{ statusLabel(item.status) }}</span
+                    >
+                    @if (item.undone_at) {
+                      <span
+                        class="rounded-full bg-warning/10 px-2 py-0.5 text-[11px] font-medium text-warning"
+                        >Undone</span
+                      >
+                    }
+                  </div>
+                </td>
+                <td class="px-4 py-3">
+                  <div class="flex flex-wrap justify-end gap-1">
+                    @if (item.status === 'analyzed' || item.status === 'mapped') {
+                      <button
+                        type="button"
+                        class="btn-secondary h-8 px-3 text-xs"
+                        (click)="openBatch(item)"
+                      >
+                        Continue
+                      </button>
+                    } @else {
+                      <button
+                        type="button"
+                        class="btn-ghost h-8 px-2 text-xs"
+                        (click)="openBatch(item)"
+                      >
+                        View
+                      </button>
+                    }
+                    @if (canUndo(item)) {
+                      <button
+                        type="button"
+                        class="btn-ghost h-8 px-2 text-xs hover:text-negative"
+                        [disabled]="undoing() === item.id"
+                        (click)="undoBatch(item)"
+                      >
+                        {{ undoing() === item.id ? 'Undoing…' : 'Undo' }}
+                      </button>
+                    }
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+</div>

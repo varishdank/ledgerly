@@ -5,12 +5,12 @@ from datetime import UTC, date, datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import case, func, select
+from sqlalchemy import and_, case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.elements import ColumnElement
 
 from app.models.enums import CategoryKind
-from app.models.finance import Transaction, TransactionTag
+from app.models.finance import Account, Category, Transaction, TransactionTag
 
 SORTS: dict[str, tuple[Any, ...]] = {
     "date": (Transaction.transaction_date.asc(), Transaction.id.asc()),
@@ -125,6 +125,51 @@ class TransactionRepository:
             )
         ).one()
         return int(row[0] or 0), int(row[1] or 0), int(row[2] or 0)
+
+    async def export_batch(
+        self,
+        user_id: UUID,
+        filters: TransactionFilters,
+        *,
+        after: tuple[date, UUID] | None,
+        limit: int,
+    ) -> list[tuple[Transaction, str, str]]:
+        # Keyset pagination on (date, id) desc — stable while streaming
+        # large exports, unlike OFFSET which drifts as rows are read.
+        conditions = self._conditions(user_id, filters)
+        if after is not None:
+            after_date, after_id = after
+            conditions.append(
+                or_(
+                    Transaction.transaction_date < after_date,
+                    and_(
+                        Transaction.transaction_date == after_date,
+                        Transaction.id < after_id,
+                    ),
+                )
+            )
+        stmt = (
+            select(Transaction, Account.name, Category.name)
+            .join(
+                Account,
+                and_(
+                    Account.id == Transaction.account_id,
+                    Account.user_id == Transaction.user_id,
+                ),
+            )
+            .join(
+                Category,
+                and_(
+                    Category.id == Transaction.category_id,
+                    Category.user_id == Transaction.user_id,
+                ),
+            )
+            .where(*conditions)
+            .order_by(Transaction.transaction_date.desc(), Transaction.id.desc())
+            .limit(limit)
+        )
+        rows = (await self.session.execute(stmt)).all()
+        return [(row[0], row[1], row[2]) for row in rows]
 
     async def create(
         self,

@@ -244,3 +244,211 @@ export interface DashboardResponse {
   by_category: CategorySpend[];
   generated_at: string;
 }
+
+export interface BudgetItem {
+  id: string;
+  category_id: string;
+  category_name: string;
+  category_color: string | null;
+  is_archived: boolean;
+  limit_minor: number;
+  spent_minor: number;
+  remaining_minor: number;
+  used_pct: number;
+  overspent: boolean;
+}
+
+export interface BudgetSummary {
+  budgeted_minor: number;
+  spent_minor: number;
+  remaining_minor: number;
+}
+
+export interface BudgetResponse {
+  month: string;
+  currency: string;
+  summary: BudgetSummary;
+  items: BudgetItem[];
+  generated_at: string;
+}
+
+export interface BudgetUpsertPayload {
+  category_id: string;
+  month: string;
+  limit_minor: number;
+}
+
+export interface BudgetSuggestion {
+  category_id: string;
+  name: string;
+  average_minor: number;
+  suggested_limit_minor: number;
+  months_considered: number;
+}
+
+export interface BudgetSuggestionsResponse {
+  month: string;
+  items: BudgetSuggestion[];
+}
+
+export type GoalState = 'active' | 'achieved' | 'archived';
+export type GoalPace = 'achieved' | 'on_track' | 'behind' | 'no_deadline';
+
+export interface GoalContribution {
+  id: string;
+  amount_minor: number;
+  contributed_on: string;
+  note: string | null;
+  created_at: string;
+}
+
+export interface Goal {
+  id: string;
+  name: string;
+  target_minor: number;
+  contributed_minor: number;
+  remaining_minor: number;
+  progress: number;
+  status: GoalState;
+  pace: GoalPace;
+  deadline: string | null;
+  note: string | null;
+  contribution_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface GoalDetail extends Goal {
+  contributions: GoalContribution[];
+}
+
+export interface GoalPayload {
+  name: string;
+  target_minor: number;
+  deadline?: string | null;
+  note?: string | null;
+}
+
+export interface GoalUpdatePayload {
+  name?: string;
+  target_minor?: number;
+  deadline?: string | null;
+  note?: string | null;
+}
+
+export interface ContributionPayload {
+  amount_minor: number;
+  contributed_on: string;
+  note?: string | null;
+}
+
+export interface ContributionDeleteResponse {
+  id: string;
+  deleted_at: string;
+}
+
+export type ImportStatus = 'analyzed' | 'mapped' | 'committed' | 'failed';
+export type ImportRowStatus = 'valid' | 'invalid' | 'duplicate' | 'imported';
+export type ImportDateFormat =
+  'MM/DD/YYYY' | 'DD/MM/YYYY' | 'YYYY-MM-DD' | 'MM/DD/YY' | 'YYYY/MM/DD' | 'DD.MM.YYYY';
+export type ImportSignConvention = 'signed' | 'debit_credit' | 'negative_is_expense';
+export type ImportDecimalSeparator = '.' | ',';
+
+export interface ImportDetected {
+  encoding: string;
+  delimiter: string;
+  has_header: boolean;
+  columns: string[];
+}
+
+export interface ImportSuggestedMapping {
+  date: string | null;
+  description: string | null;
+  amount: string | null;
+  debit: string | null;
+  credit: string | null;
+  category: string | null;
+  date_format: ImportDateFormat;
+  decimal_separator: ImportDecimalSeparator;
+  sign_convention: ImportSignConvention;
+}
+
+export interface ImportMappingPayload extends ImportSuggestedMapping {
+  default_category_id?: string | null;
+}
+
+export interface ImportRowPreview {
+  row_number: number;
+  status: ImportRowStatus;
+  date: string | null;
+  description: string | null;
+  amount_minor: number | null;
+  kind: 'income' | 'expense' | null;
+  category_name: string | null;
+  duplicate: boolean;
+  errors: { field: string; code: string; message: string }[];
+}
+
+export interface ImportRowDetail extends ImportRowPreview {
+  raw: Record<string, string>;
+  normalized: Record<string, unknown> | null;
+}
+
+export interface ImportBatch {
+  id: string;
+  status: ImportStatus;
+  account: { id: string; name: string; type: string };
+  filename: string;
+  file_sha256: string;
+  detected: ImportDetected;
+  suggested_mapping: ImportSuggestedMapping;
+  mapping: Record<string, unknown> | null;
+  row_count: number;
+  valid_count: number;
+  invalid_count: number;
+  duplicate_count: number;
+  imported_count: number;
+  error_count: number;
+  preview: ImportRowPreview[];
+  warnings: string[];
+  created_at: string;
+  committed_at: string | null;
+  undone_at: string | null;
+}
+
+export interface ImportBatchSummary {
+  id: string;
+  status: ImportStatus;
+  account: { id: string; name: string; type: string };
+  filename: string;
+  row_count: number;
+  imported_count: number;
+  duplicate_count: number;
+  error_count: number;
+  created_at: string;
+  committed_at: string | null;
+  undone_at: string | null;
+}
+
+export interface ImportDetail extends ImportBatch {
+  rows: ImportRowDetail[];
+  rows_meta: { page: number; page_size: number; total: number; total_pages: number };
+}
+
+export interface ImportCommitResponse {
+  id: string;
+  status: ImportStatus;
+  row_count: number;
+  imported_count: number;
+  duplicate_count: number;
+  error_count: number;
+  committed_at: string | null;
+  undone_at: string | null;
+}
+
+export interface ImportUndoResponse {
+  id: string;
+  status: ImportStatus;
+  undone_count: number;
+  undone_at: string | null;
+}

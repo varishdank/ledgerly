@@ -1,0 +1,608 @@
+<div class="mx-auto max-w-6xl">
+  <header class="flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <p class="text-sm font-medium text-accent">Goals</p>
+      <h1 class="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">
+        Save with a finish line
+      </h1>
+      <p class="mt-1.5 max-w-2xl text-sm text-ink-muted">
+        Log contributions as you set money aside. Progress, remaining amount, and pace are
+        recalculated from the contribution history.
+      </p>
+    </div>
+    <button type="button" class="btn-primary" (click)="openCreate()">
+      <svg class="size-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9">
+        <path d="M10 4v12M4 10h12" stroke-linecap="round" />
+      </svg>
+      New goal
+    </button>
+  </header>
+
+  @if (error(); as message) {
+    <div
+      class="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-negative/30 bg-negative-soft px-4 py-3 text-sm text-negative"
+      role="alert"
+    >
+      <p class="font-medium">{{ message }}</p>
+      <button type="button" class="btn-secondary h-8 px-3 text-xs" (click)="load()">Retry</button>
+    </div>
+  }
+
+  @if (loading() && goals().length === 0) {
+    <div class="mt-6 grid gap-4 sm:grid-cols-2" aria-hidden="true">
+      @for (index of [1, 2]; track index) {
+        <div class="card animate-pulse p-5">
+          <div class="flex items-center gap-4">
+            <div class="size-24 rounded-full bg-surface-muted"></div>
+            <div class="flex-1 space-y-3">
+              <div class="h-4 w-32 rounded bg-surface-muted"></div>
+              <div class="h-3 w-24 rounded bg-surface-muted"></div>
+              <div class="h-3 w-40 rounded bg-surface-muted"></div>
+            </div>
+          </div>
+        </div>
+      }
+    </div>
+  } @else if (activeGoals().length === 0 && archivedGoals().length === 0) {
+    <section class="card mt-6 px-6 py-14 text-center">
+      <span
+        class="mx-auto grid size-12 place-items-center rounded-full bg-accent-soft text-accent-strong"
+      >
+        <svg
+          class="size-6"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.7"
+        >
+          <path
+            d="M6 4v16M6 5h11l-2.5 3.5L17 12H6"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </svg>
+      </span>
+      <h2 class="mt-4 text-base font-semibold">Pick something worth saving for</h2>
+      <p class="mx-auto mt-1 max-w-md text-sm text-ink-muted">
+        A trip, an emergency fund, a new laptop. Set a target and log contributions whenever you
+        move money aside.
+      </p>
+      <button type="button" class="btn-primary mt-5" (click)="openCreate()">
+        Create your first goal
+      </button>
+    </section>
+  } @else if (activeGoals().length === 0) {
+    <section class="card mt-6 px-6 py-12 text-center">
+      <h2 class="text-base font-semibold">All goals are archived</h2>
+      <p class="mx-auto mt-1 max-w-md text-sm text-ink-muted">
+        Archived goals stay available below for reference.
+      </p>
+      <button type="button" class="btn-primary mt-5" (click)="openCreate()">
+        Start a new goal
+      </button>
+    </section>
+  } @else {
+    <section class="mt-6 grid gap-4 sm:grid-cols-2" aria-label="Active goals">
+      @for (goal of activeGoals(); track goal.id) {
+        <article class="card flex flex-col p-5">
+          <div class="flex items-start gap-4">
+            <div class="relative grid size-24 shrink-0 place-items-center" aria-hidden="true">
+              <svg class="size-24 -rotate-90" viewBox="0 0 64 64">
+                <circle
+                  cx="32"
+                  cy="32"
+                  r="26"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="6"
+                  class="text-surface-muted"
+                />
+                <circle
+                  cx="32"
+                  cy="32"
+                  r="26"
+                  fill="none"
+                  stroke-width="6"
+                  stroke-linecap="round"
+                  [attr.stroke]="goal.status === 'achieved' ? '#059669' : '#4F46E5'"
+                  [attr.stroke-dasharray]="ringCircumference()"
+                  [attr.stroke-dashoffset]="ringOffset(goal)"
+                />
+              </svg>
+              <div class="absolute text-center">
+                <p class="text-lg font-semibold tabular-nums">{{ progressPercent(goal) }}%</p>
+                <p class="text-[10px] uppercase tracking-wide text-ink-muted">saved</p>
+              </div>
+            </div>
+
+            <div class="min-w-0 flex-1">
+              <div class="flex flex-wrap items-start justify-between gap-2">
+                <h2 class="min-w-0 truncate text-base font-semibold">{{ goal.name }}</h2>
+                <span
+                  class="rounded-full px-2 py-0.5 text-[11px] font-medium"
+                  [class]="paceTone(goal.pace)"
+                >
+                  {{ paceLabel(goal.pace) }}
+                </span>
+              </div>
+              <p class="mt-1 text-sm tabular-nums">
+                <span class="font-semibold">{{
+                  formatMoney(goal.contributed_minor, currency())
+                }}</span>
+                <span class="text-ink-muted">
+                  of {{ formatMoney(goal.target_minor, currency()) }}</span
+                >
+              </p>
+              <p class="mt-0.5 text-xs text-ink-muted">
+                @if (goal.status === 'achieved') {
+                  Target reached ·
+                  {{ formatMoney(goal.contributed_minor - goal.target_minor, currency()) }}
+                  over
+                } @else {
+                  {{ formatMoney(goal.remaining_minor, currency()) }} to go
+                }
+                @if (goal.deadline) {
+                  · by {{ formatDate(goal.deadline) }}
+                }
+              </p>
+              @if (goal.note) {
+                <p class="mt-2 line-clamp-2 text-xs text-ink-muted">{{ goal.note }}</p>
+              }
+            </div>
+          </div>
+
+          <div
+            class="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3"
+          >
+            <p class="text-xs text-ink-muted">
+              {{ goal.contribution_count }}
+              {{ goal.contribution_count === 1 ? 'contribution' : 'contributions' }}
+            </p>
+            <div class="flex flex-wrap gap-1">
+              <button
+                type="button"
+                class="btn-secondary h-8 px-3 text-xs"
+                (click)="openDetail(goal)"
+              >
+                View log
+              </button>
+              <button
+                type="button"
+                class="btn-primary h-8 px-3 text-xs"
+                (click)="openContribution(goal)"
+              >
+                Add contribution
+              </button>
+            </div>
+          </div>
+        </article>
+      }
+    </section>
+  }
+
+  @if (archivedGoals().length > 0) {
+    <section class="mt-8">
+      <button
+        type="button"
+        class="flex w-full items-center justify-between rounded-xl border border-line bg-surface px-4 py-3 text-left text-sm font-medium hover:bg-surface-muted"
+        [attr.aria-expanded]="showArchived()"
+        (click)="showArchived.set(!showArchived())"
+      >
+        <span>Archived goals ({{ archivedGoals().length }})</span>
+        <svg
+          class="size-4 text-ink-muted transition-transform"
+          [class.rotate-180]="showArchived()"
+          viewBox="0 0 20 20"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+        >
+          <path d="M5 8l5 5 5-5" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+      </button>
+
+      @if (showArchived()) {
+        <ul class="card mt-2 divide-y divide-line">
+          @for (goal of archivedGoals(); track goal.id) {
+            <li class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5">
+              <div class="min-w-0">
+                <p class="truncate text-sm font-medium">{{ goal.name }}</p>
+                <p class="text-xs text-ink-muted tabular-nums">
+                  {{ formatMoney(goal.contributed_minor, currency()) }} of
+                  {{ formatMoney(goal.target_minor, currency()) }} · {{ statusLabel(goal.status) }}
+                </p>
+              </div>
+              <div class="flex items-center gap-1">
+                <button type="button" class="btn-ghost h-8 px-2 text-xs" (click)="openDetail(goal)">
+                  View
+                </button>
+                <button
+                  type="button"
+                  class="btn-ghost h-8 px-2 text-xs hover:text-negative"
+                  [disabled]="deleting()"
+                  (click)="remove(goal)"
+                >
+                  Delete
+                </button>
+              </div>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+  }
+</div>
+
+@if (formOpen()) {
+  <div
+    class="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-0 backdrop-blur-sm sm:items-center sm:p-6"
+    role="presentation"
+    (click)="closeForm()"
+  >
+    <div
+      class="max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-2xl border border-line bg-surface shadow-2xl sm:rounded-2xl"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="goal-form-title"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
+        <div>
+          <h2 id="goal-form-title" class="text-base font-semibold">
+            {{ editingId() ? 'Edit goal' : 'New goal' }}
+          </h2>
+          <p class="mt-0.5 text-sm text-ink-muted">
+            {{
+              editingId()
+                ? 'Adjust the target or the details.'
+                : 'Name it, price it, and set a deadline if you like.'
+            }}
+          </p>
+        </div>
+        <button
+          type="button"
+          class="btn-ghost size-9 px-0"
+          aria-label="Close"
+          (click)="closeForm()"
+        >
+          <svg
+            class="size-5"
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+          >
+            <path d="M5 5l10 10M15 5L5 15" stroke-linecap="round" />
+          </svg>
+        </button>
+      </div>
+
+      <form class="space-y-4 px-5 py-5" [formGroup]="form" (ngSubmit)="submit()">
+        @if (formError(); as message) {
+          <p
+            class="rounded-lg border border-negative/30 bg-negative-soft px-3 py-2 text-sm font-medium text-negative"
+            role="alert"
+          >
+            {{ message }}
+          </p>
+        }
+
+        <div>
+          <label class="label" for="goal-name">Name</label>
+          <input
+            id="goal-name"
+            type="text"
+            class="field"
+            formControlName="name"
+            placeholder="Japan trip"
+            autocomplete="off"
+          />
+        </div>
+
+        <div class="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label class="label" for="goal-target">
+              Target <span class="font-normal text-ink-muted">({{ currency() }})</span>
+            </label>
+            <input
+              id="goal-target"
+              type="text"
+              inputmode="decimal"
+              class="field tabular-nums"
+              formControlName="target"
+              [attr.placeholder]="targetPlaceholder()"
+              autocomplete="off"
+            />
+          </div>
+          <div>
+            <label class="label" for="goal-deadline"
+              >Deadline <span class="font-normal text-ink-muted">(optional)</span></label
+            >
+            <input id="goal-deadline" type="date" class="field" formControlName="deadline" />
+          </div>
+        </div>
+
+        <div>
+          <label class="label" for="goal-note"
+            >Note <span class="font-normal text-ink-muted">(optional)</span></label
+          >
+          <textarea
+            id="goal-note"
+            class="field min-h-20"
+            formControlName="note"
+            placeholder="Flights and ten days"
+          ></textarea>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" class="btn-secondary" (click)="closeForm()">Cancel</button>
+          <button type="submit" class="btn-primary" [disabled]="saving()">
+            {{ saving() ? 'Saving…' : editingId() ? 'Save changes' : 'Create goal' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+@if (detailOpen()) {
+  <div
+    class="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-0 backdrop-blur-sm sm:items-center sm:p-6"
+    role="presentation"
+    (click)="closeDetail()"
+  >
+    <div
+      class="max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-t-2xl border border-line bg-surface shadow-2xl sm:rounded-2xl"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="goal-detail-title"
+      (click)="$event.stopPropagation()"
+    >
+      @if (detailLoading() && !detail()) {
+        <div class="animate-pulse space-y-4 p-6" aria-hidden="true">
+          <div class="h-5 w-40 rounded bg-surface-muted"></div>
+          <div class="h-24 rounded-xl bg-surface-muted"></div>
+          <div class="h-32 rounded-xl bg-surface-muted"></div>
+        </div>
+      } @else if (detail(); as goal) {
+        <div class="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <h2 id="goal-detail-title" class="text-base font-semibold">{{ goal.name }}</h2>
+              <span
+                class="rounded-full px-2 py-0.5 text-[11px] font-medium"
+                [class]="paceTone(goal.pace)"
+                >{{ paceLabel(goal.pace) }}</span
+              >
+              @if (goal.status === 'archived') {
+                <span class="badge">Archived</span>
+              }
+            </div>
+            <p class="mt-0.5 text-sm text-ink-muted">
+              {{ goal.contribution_count }}
+              {{ goal.contribution_count === 1 ? 'contribution' : 'contributions' }}
+              @if (goal.deadline) {
+                · deadline {{ formatDate(goal.deadline) }}
+              }
+            </p>
+          </div>
+          <button
+            type="button"
+            class="btn-ghost size-9 px-0"
+            aria-label="Close"
+            (click)="closeDetail()"
+          >
+            <svg
+              class="size-5"
+              viewBox="0 0 20 20"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+            >
+              <path d="M5 5l10 10M15 5L5 15" stroke-linecap="round" />
+            </svg>
+          </button>
+        </div>
+
+        <div class="px-5 py-5">
+          <div
+            class="grid gap-4 rounded-xl border border-line bg-surface-muted/40 p-4 sm:grid-cols-3"
+          >
+            <div>
+              <p class="text-xs font-medium uppercase tracking-wide text-ink-muted">Saved</p>
+              <p class="mt-1 text-xl font-semibold tabular-nums">
+                {{ formatMoney(goal.contributed_minor, currency()) }}
+              </p>
+            </div>
+            <div>
+              <p class="text-xs font-medium uppercase tracking-wide text-ink-muted">Target</p>
+              <p class="mt-1 text-xl font-semibold tabular-nums">
+                {{ formatMoney(goal.target_minor, currency()) }}
+              </p>
+            </div>
+            <div>
+              <p class="text-xs font-medium uppercase tracking-wide text-ink-muted">
+                {{ goal.status === 'achieved' ? 'Over target by' : 'Remaining' }}
+              </p>
+              <p class="mt-1 text-xl font-semibold tabular-nums">
+                @if (goal.status === 'achieved') {
+                  {{ formatMoney(goal.contributed_minor - goal.target_minor, currency()) }}
+                } @else {
+                  {{ formatMoney(goal.remaining_minor, currency()) }}
+                }
+              </p>
+            </div>
+          </div>
+
+          <div class="mt-4 h-2 overflow-hidden rounded-full bg-surface-muted">
+            <div
+              class="h-2 rounded-full bg-accent transition-all"
+              [style.width.%]="progressPercent(goal)"
+            ></div>
+          </div>
+          <p class="mt-1.5 text-xs text-ink-muted">{{ progressPercent(goal) }}% of the target</p>
+
+          @if (goal.note) {
+            <p class="mt-4 rounded-lg border border-line px-3 py-2 text-sm text-ink-muted">
+              {{ goal.note }}
+            </p>
+          }
+
+          <div class="mt-5 flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-sm font-semibold">Contribution log</h3>
+            @if (goal.status !== 'archived') {
+              <button
+                type="button"
+                class="btn-secondary h-8 px-3 text-xs"
+                (click)="toggleContributionForm()"
+              >
+                {{ contributionFormOpen() ? 'Close form' : 'Add contribution' }}
+              </button>
+            }
+          </div>
+
+          @if (contributionFormOpen()) {
+            <form
+              class="mt-3 space-y-3 rounded-xl border border-line bg-surface-muted/40 p-4"
+              [formGroup]="contributionForm"
+              (ngSubmit)="submitContribution()"
+            >
+              @if (contributionError(); as message) {
+                <p class="text-sm font-medium text-negative" role="alert">{{ message }}</p>
+              }
+              <div class="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label class="label" for="contribution-amount">
+                    Amount <span class="font-normal text-ink-muted">({{ currency() }})</span>
+                  </label>
+                  <input
+                    id="contribution-amount"
+                    type="text"
+                    inputmode="decimal"
+                    class="field tabular-nums"
+                    formControlName="amount"
+                    placeholder="0.00"
+                    autocomplete="off"
+                  />
+                </div>
+                <div>
+                  <label class="label" for="contribution-date">Date</label>
+                  <input
+                    id="contribution-date"
+                    type="date"
+                    class="field"
+                    formControlName="contributed_on"
+                    [attr.max]="today"
+                  />
+                </div>
+              </div>
+              <div>
+                <label class="label" for="contribution-note"
+                  >Note <span class="font-normal text-ink-muted">(optional)</span></label
+                >
+                <input
+                  id="contribution-note"
+                  type="text"
+                  class="field"
+                  formControlName="note"
+                  placeholder="November transfer"
+                  autocomplete="off"
+                />
+              </div>
+              <div class="flex justify-end gap-2">
+                <button
+                  type="button"
+                  class="btn-ghost h-8 px-3 text-xs"
+                  (click)="cancelContribution()"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  class="btn-primary h-8 px-3 text-xs"
+                  [disabled]="contributionSaving()"
+                >
+                  {{
+                    contributionSaving()
+                      ? 'Saving…'
+                      : editingContributionId()
+                        ? 'Save contribution'
+                        : 'Log contribution'
+                  }}
+                </button>
+              </div>
+            </form>
+          }
+
+          @if (goal.contributions.length === 0) {
+            <p
+              class="mt-4 rounded-lg border border-dashed border-line px-3 py-6 text-center text-sm text-ink-muted"
+            >
+              No contributions yet. Log the first one to start the progress ring.
+            </p>
+          } @else {
+            <ul class="mt-3 divide-y divide-line rounded-xl border border-line">
+              @for (contribution of goal.contributions; track contribution.id) {
+                <li class="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+                  <div class="min-w-0">
+                    <p class="text-sm font-semibold tabular-nums">
+                      {{ formatMoney(contribution.amount_minor, currency()) }}
+                    </p>
+                    <p class="text-xs text-ink-muted">
+                      {{ formatDate(contribution.contributed_on) }}
+                      @if (contribution.note) {
+                        · {{ contribution.note }}
+                      }
+                    </p>
+                  </div>
+                  @if (goal.status !== 'archived') {
+                    <div class="flex items-center gap-1">
+                      <button
+                        type="button"
+                        class="btn-ghost h-8 px-2 text-xs"
+                        (click)="editContribution(contribution)"
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        class="btn-ghost h-8 px-2 text-xs hover:text-negative"
+                        [disabled]="contributionDeleting() === contribution.id"
+                        (click)="deleteContribution(contribution)"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  }
+                </li>
+              }
+            </ul>
+          }
+        </div>
+
+        <div
+          class="flex flex-wrap items-center justify-between gap-2 border-t border-line px-5 py-4"
+        >
+          <div class="flex flex-wrap gap-2">
+            @if (goal.status !== 'archived') {
+              <button type="button" class="btn-secondary h-9 px-3 text-xs" (click)="archive(goal)">
+                Archive goal
+              </button>
+            }
+            <button
+              type="button"
+              class="btn-ghost h-9 px-3 text-xs hover:text-negative"
+              [disabled]="deleting()"
+              (click)="remove(goal)"
+            >
+              Delete goal
+            </button>
+          </div>
+          <button type="button" class="btn-ghost h-9 px-3 text-xs" (click)="openEdit(goal)">
+            Edit details
+          </button>
+        </div>
+      }
+    </div>
+  </div>
+}

@@ -7,6 +7,7 @@ from uuid import UUID
 from sqlalchemy import (
     CHAR,
     BigInteger,
+    Boolean,
     CheckConstraint,
     DateTime,
     ForeignKey,
@@ -60,6 +61,9 @@ class ImportBatch(Base):
         server_default=text("'analyzed'"),
     )
     detected_columns: Mapped[list[str] | None] = mapped_column(ARRAY(Text))
+    detected_encoding: Mapped[str | None] = mapped_column(Text)
+    detected_delimiter: Mapped[str | None] = mapped_column(Text)
+    has_header: Mapped[bool | None] = mapped_column(Boolean)
     column_mapping: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     row_count: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
     imported_count: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
