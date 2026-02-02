@@ -11,6 +11,7 @@ interface NavItem {
   icon:
     | 'home'
     | 'transactions'
+    | 'analytics'
     | 'budgets'
     | 'goals'
     | 'accounts'
@@ -33,6 +34,7 @@ export class AppShell {
   protected readonly navItems: NavItem[] = [
     { label: 'Overview', path: '/', exact: true, icon: 'home' },
     { label: 'Transactions', path: '/transactions', exact: false, icon: 'transactions' },
+    { label: 'Analytics', path: '/analytics', exact: false, icon: 'analytics' },
     { label: 'Budgets', path: '/budgets', exact: false, icon: 'budgets' },
     { label: 'Goals', path: '/goals', exact: false, icon: 'goals' },
     { label: 'Import', path: '/import', exact: false, icon: 'import' },

@@ -26,6 +26,8 @@ import {
   ImportDetail,
   ImportMappingPayload,
   ImportUndoResponse,
+  ReportFilters,
+  ReportResponse,
   Tag,
   TagPayload,
   Transaction,
@@ -130,6 +132,12 @@ export class FinanceApi {
   dashboard(month: string): Observable<DashboardResponse> {
     return this.http.get<DashboardResponse>('/api/v1/analytics/dashboard', {
       params: new HttpParams().set('month', month),
+    });
+  }
+
+  analyticsReport(filters: ReportFilters): Observable<ReportResponse> {
+    return this.http.get<ReportResponse>('/api/v1/analytics/report', {
+      params: this.toParams(filters),
     });
   }
 

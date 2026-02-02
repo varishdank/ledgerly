@@ -22,6 +22,12 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'analytics',
+        title: 'Analytics · Ledgerly',
+        loadComponent: () =>
+          import('./features/analytics/analytics-page').then((module) => module.AnalyticsPage),
+      },
+      {
         path: 'budgets',
         title: 'Budgets · Ledgerly',
         loadComponent: () =>

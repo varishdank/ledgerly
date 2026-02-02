@@ -1,0 +1,30 @@
+import { expect, test } from '@playwright/test';
+
+import { categoryIdByName, createAccount, createTransaction, registerAndLogin } from './helpers';
+
+test('analytics report reflects filters and exports the filtered set', async ({
+  page,
+  request,
+}) => {
+  const user = await registerAndLogin(page, request);
+  const account = await createAccount(request, user);
+  const groceries = await categoryIdByName(request, user, 'Groceries');
+  const salary = await categoryIdByName(request, user, 'Salary');
+  await createTransaction(request, user, account.id, groceries, 8421, 'Analytics groceries');
+  await createTransaction(request, user, account.id, salary, 620_000, 'Analytics payroll');
+
+  await page.goto('/analytics?preset=this-month');
+  await expect(page.getByRole('heading', { name: 'Where the money went' })).toBeVisible();
+  const summary = page.getByRole('region', { name: 'Summary' });
+  await expect(summary.getByText('$6,200.00')).toBeVisible();
+  await expect(summary.getByText('$84.21').first()).toBeVisible();
+  await expect(page.getByRole('cell', { name: 'Groceries' })).toBeVisible();
+
+  await page.getByLabel('Date range preset').selectOption('last-3');
+  await expect(summary.getByText('$6,200.00')).toBeVisible();
+
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export CSV' }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toMatch(/ledgerly-transactions-.*\.csv$/);
+});

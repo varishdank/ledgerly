@@ -347,6 +347,65 @@ export interface ContributionDeleteResponse {
   deleted_at: string;
 }
 
+export interface ReportRange {
+  from: string;
+  to: string;
+}
+
+export interface ReportSummary {
+  income_minor: number;
+  expense_minor: number;
+  net_minor: number;
+  savings_rate: number | null;
+  transaction_count: number;
+  expense_transaction_count: number;
+  average_expense_minor: number;
+}
+
+export interface ReportSeriesPoint {
+  month: string;
+  income_minor: number;
+  expense_minor: number;
+  net_minor: number;
+}
+
+export interface ReportCategory {
+  category_id: string;
+  name: string;
+  color: string | null;
+  is_archived: boolean;
+  current_minor: number;
+  previous_minor: number | null;
+  delta_minor: number | null;
+  delta_pct: number | null;
+  share: number;
+  transaction_count: number;
+  average_minor: number;
+}
+
+export interface ReportResponse {
+  range: ReportRange;
+  comparison_range: ReportRange | null;
+  currency: string;
+  summary: ReportSummary;
+  series: ReportSeriesPoint[];
+  by_category: ReportCategory[];
+  generated_at: string;
+}
+
+export interface ReportFilters {
+  date_from: string;
+  date_to: string;
+  compare?: 'previous_period' | 'previous_month' | 'none';
+  account_id?: string[];
+  category_id?: string[];
+  tag_id?: string[];
+  kind?: CategoryKind;
+  q?: string;
+  min_amount_minor?: number;
+  max_amount_minor?: number;
+}
+
 export type ImportStatus = 'analyzed' | 'mapped' | 'committed' | 'failed';
 export type ImportRowStatus = 'valid' | 'invalid' | 'duplicate' | 'imported';
 export type ImportDateFormat =

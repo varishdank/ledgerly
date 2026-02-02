@@ -1,0 +1,377 @@
+<div class="mx-auto max-w-6xl">
+  <header class="flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <p class="text-sm font-medium text-accent">Analytics</p>
+      <h1 class="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">Where the money went</h1>
+      <p class="mt-1.5 text-sm text-ink-muted">
+        Any range, any slice. Every figure reconciles with the filtered transaction set, and
+        categories compare against the previous period.
+      </p>
+    </div>
+    <button type="button" class="btn-secondary" [disabled]="exporting()" (click)="exportCsv()">
+      <svg class="size-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8">
+        <path
+          d="M10 3v9m0 0l3.5-3.5M10 12L6.5 8.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+        <path d="M4 14.5V16h12v-1.5" stroke-linecap="round" />
+      </svg>
+      {{ exporting() ? 'Exporting…' : 'Export CSV' }}
+    </button>
+  </header>
+
+  <section class="card mt-6 p-4 sm:p-5" aria-label="Report filters">
+    <div class="grid gap-3 lg:grid-cols-[auto_1fr_auto]">
+      <select
+        class="field lg:w-44"
+        [value]="preset()"
+        (change)="setPreset($any($event.target).value)"
+        aria-label="Date range preset"
+      >
+        @for (item of presets; track item.value) {
+          <option [value]="item.value">{{ item.label }}</option>
+        }
+      </select>
+
+      <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <select
+          class="field"
+          [value]="accountFilter()"
+          (change)="setAccountFilter($any($event.target).value)"
+          aria-label="Filter by account"
+        >
+          <option value="">All accounts</option>
+          @for (account of accounts(); track account.id) {
+            <option [value]="account.id">{{ accountLabel(account) }}</option>
+          }
+        </select>
+        <select
+          class="field"
+          [value]="kindFilter()"
+          (change)="setKindFilter($any($event.target).value)"
+          aria-label="Filter by kind"
+        >
+          <option value="">All kinds</option>
+          <option value="expense">Expenses</option>
+          <option value="income">Income</option>
+        </select>
+        <select
+          class="field"
+          [value]="categoryFilter()"
+          (change)="setCategoryFilter($any($event.target).value)"
+          aria-label="Filter by category"
+        >
+          <option value="">All categories</option>
+          @for (category of categories(); track category.id) {
+            <option [value]="category.id">{{ category.name }}</option>
+          }
+        </select>
+        <select
+          class="field"
+          [value]="tagFilter()"
+          (change)="setTagFilter($any($event.target).value)"
+          aria-label="Filter by tag"
+        >
+          <option value="">All tags</option>
+          @for (tag of tags(); track tag.id) {
+            <option [value]="tag.id">#{{ tag.name }}</option>
+          }
+        </select>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <div class="relative flex-1 lg:w-52">
+          <svg
+            class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-muted"
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+          >
+            <circle cx="9" cy="9" r="5" />
+            <path d="M13 13l4 4" stroke-linecap="round" />
+          </svg>
+          <input
+            type="search"
+            class="field pl-9"
+            placeholder="Search descriptions…"
+            [value]="search()"
+            (input)="onSearch($event)"
+            aria-label="Search descriptions"
+          />
+        </div>
+        <button type="button" class="btn-ghost h-10 px-3 text-xs" (click)="clearFilters()">
+          Clear
+        </button>
+      </div>
+    </div>
+
+    @if (preset() === 'custom') {
+      <div class="mt-3 grid max-w-md grid-cols-2 gap-3">
+        <div>
+          <label class="label" for="analytics-from">From</label>
+          <input
+            id="analytics-from"
+            type="date"
+            class="field"
+            [value]="customFrom()"
+            (change)="setCustomFrom($any($event.target).value)"
+          />
+        </div>
+        <div>
+          <label class="label" for="analytics-to">To</label>
+          <input
+            id="analytics-to"
+            type="date"
+            class="field"
+            [value]="customTo()"
+            (change)="setCustomTo($any($event.target).value)"
+          />
+        </div>
+      </div>
+    }
+  </section>
+
+  @if (error(); as message) {
+    <div
+      class="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-negative/30 bg-negative-soft px-4 py-3 text-sm text-negative"
+      role="alert"
+    >
+      <p class="font-medium">{{ message }}</p>
+      <button type="button" class="btn-secondary h-8 px-3 text-xs" (click)="load()">Retry</button>
+    </div>
+  }
+
+  @if (loading() && !data()) {
+    <div class="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-hidden="true">
+      @for (index of [1, 2, 3, 4]; track index) {
+        <div class="card animate-pulse p-5">
+          <div class="h-3 w-24 rounded bg-surface-muted"></div>
+          <div class="mt-4 h-7 w-32 rounded bg-surface-muted"></div>
+        </div>
+      }
+    </div>
+    <div class="card mt-4 h-80 animate-pulse" aria-hidden="true"></div>
+  } @else if (data(); as report) {
+    @if (isEmpty()) {
+      <section class="card mt-6 px-6 py-12 text-center">
+        <h2 class="text-base font-semibold">Nothing in this range yet</h2>
+        <p class="mx-auto mt-1 max-w-md text-sm text-ink-muted">
+          No transactions match these filters. Widen the range or clear a filter to see the picture
+          fill in.
+        </p>
+        <button type="button" class="btn-secondary mt-5" (click)="clearFilters()">
+          Clear filters
+        </button>
+      </section>
+    }
+
+    <section class="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Summary">
+      <div class="card p-5">
+        <p class="text-sm font-medium text-ink-muted">Income</p>
+        <p class="mt-2 text-2xl font-semibold tracking-tight tabular-nums">
+          {{ formatMoney(report.summary.income_minor, currency()) }}
+        </p>
+      </div>
+      <div class="card p-5">
+        <p class="text-sm font-medium text-ink-muted">Expenses</p>
+        <p class="mt-2 text-2xl font-semibold tracking-tight tabular-nums">
+          {{ formatMoney(report.summary.expense_minor, currency()) }}
+        </p>
+        <p class="mt-1 text-xs text-ink-muted tabular-nums">
+          {{ report.summary.expense_transaction_count }} expense
+          {{ report.summary.expense_transaction_count === 1 ? 'transaction' : 'transactions' }} ·
+          {{ formatMoney(report.summary.average_expense_minor, currency()) }} average
+        </p>
+      </div>
+      <div class="card p-5">
+        <p class="text-sm font-medium text-ink-muted">Net</p>
+        <p
+          class="mt-2 text-2xl font-semibold tracking-tight tabular-nums"
+          [class.text-negative]="report.summary.net_minor < 0"
+          [class.text-positive]="report.summary.net_minor > 0"
+        >
+          {{ formatMoney(report.summary.net_minor, currency()) }}
+        </p>
+        <p class="mt-1 text-xs text-ink-muted tabular-nums">
+          {{ report.summary.transaction_count }}
+          {{ report.summary.transaction_count === 1 ? 'transaction' : 'transactions' }} in range
+        </p>
+      </div>
+      <div class="card p-5">
+        <p class="text-sm font-medium text-ink-muted">Savings rate</p>
+        <p class="mt-2 text-2xl font-semibold tracking-tight tabular-nums">
+          {{
+            report.summary.savings_rate === null ? '—' : formatPercent(report.summary.savings_rate)
+          }}
+        </p>
+        <p class="mt-1 text-xs text-ink-muted">Share of income kept after expenses</p>
+      </div>
+    </section>
+
+    <section class="card mt-4 p-5 sm:p-6" aria-label="Monthly income and spending">
+      <div class="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 class="text-sm font-semibold">Monthly cash flow</h2>
+        <p class="text-xs text-ink-muted tabular-nums">
+          {{ report.range.from }} → {{ report.range.to }}
+        </p>
+      </div>
+      <div class="relative mt-4 h-72">
+        <canvas baseChart [data]="chartData()" [options]="chartOptions()" type="bar"></canvas>
+      </div>
+      <details class="mt-4">
+        <summary class="cursor-pointer text-xs font-medium text-ink-muted hover:text-ink">
+          Chart data as a table
+        </summary>
+        <div class="mt-3 overflow-x-auto">
+          <table class="w-full text-left text-sm tabular-nums">
+            <thead class="text-xs uppercase tracking-wide text-ink-muted">
+              <tr>
+                <th class="py-2 pr-4 font-medium">Month</th>
+                <th class="py-2 pr-4 font-medium">Income</th>
+                <th class="py-2 pr-4 font-medium">Spending</th>
+                <th class="py-2 font-medium">Net</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-line">
+              @for (point of report.series; track point.month) {
+                <tr>
+                  <td class="py-2 pr-4">{{ point.month }}</td>
+                  <td class="py-2 pr-4">{{ formatMoney(point.income_minor, currency()) }}</td>
+                  <td class="py-2 pr-4">{{ formatMoney(point.expense_minor, currency()) }}</td>
+                  <td class="py-2">{{ formatMoney(point.net_minor, currency()) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </section>
+
+    <section class="card mt-4 overflow-hidden" aria-label="Spending by category">
+      <div class="border-b border-line px-5 py-4 sm:px-6">
+        <h2 class="text-sm font-semibold">Spending by category</h2>
+        <p class="mt-0.5 text-xs text-ink-muted">
+          Compared with the previous equal-length period. Select a column to sort.
+        </p>
+      </div>
+      @if (sortedCategories().length === 0) {
+        <p class="px-5 py-8 text-sm text-ink-muted">No expense categories in this range.</p>
+      } @else {
+        <div class="overflow-x-auto">
+          <table class="w-full min-w-[44rem] text-left text-sm">
+            <thead class="border-b border-line text-xs uppercase tracking-wide text-ink-muted">
+              <tr>
+                <th class="px-5 py-3 font-medium sm:px-6">
+                  <button type="button" class="hover:text-ink" (click)="sortBy('name')">
+                    Category {{ sortIndicator('name') }}
+                  </button>
+                </th>
+                <th class="px-4 py-3 text-right font-medium">
+                  <button type="button" class="hover:text-ink" (click)="sortBy('current')">
+                    Current {{ sortIndicator('current') }}
+                  </button>
+                </th>
+                <th class="px-4 py-3 text-right font-medium">
+                  <button type="button" class="hover:text-ink" (click)="sortBy('previous')">
+                    Previous {{ sortIndicator('previous') }}
+                  </button>
+                </th>
+                <th class="px-4 py-3 text-right font-medium">
+                  <button type="button" class="hover:text-ink" (click)="sortBy('delta')">
+                    Change {{ sortIndicator('delta') }}
+                  </button>
+                </th>
+                <th class="px-4 py-3 text-right font-medium">
+                  <button type="button" class="hover:text-ink" (click)="sortBy('share')">
+                    Share {{ sortIndicator('share') }}
+                  </button>
+                </th>
+                <th class="px-4 py-3 text-right font-medium">
+                  <button type="button" class="hover:text-ink" (click)="sortBy('count')">
+                    Count {{ sortIndicator('count') }}
+                  </button>
+                </th>
+                <th class="px-5 py-3 text-right font-medium sm:px-6">
+                  <button type="button" class="hover:text-ink" (click)="sortBy('average')">
+                    Average {{ sortIndicator('average') }}
+                  </button>
+                </th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-line">
+              @for (row of sortedCategories(); track row.category_id) {
+                <tr>
+                  <td class="px-5 py-3 sm:px-6">
+                    <span class="flex items-center gap-2 font-medium">
+                      <span
+                        class="size-2.5 shrink-0 rounded-full"
+                        [style.background]="row.color ?? '#64748B'"
+                        aria-hidden="true"
+                      ></span>
+                      {{ row.name }}
+                      @if (row.is_archived) {
+                        <span class="badge">Archived</span>
+                      }
+                    </span>
+                  </td>
+                  <td class="px-4 py-3 text-right font-medium tabular-nums">
+                    {{ formatMoney(row.current_minor, currency()) }}
+                  </td>
+                  <td class="px-4 py-3 text-right text-ink-muted tabular-nums">
+                    {{
+                      row.previous_minor === null
+                        ? '—'
+                        : formatMoney(row.previous_minor, currency())
+                    }}
+                  </td>
+                  <td
+                    class="px-4 py-3 text-right tabular-nums"
+                    [class]="deltaTone(row.delta_pct, true)"
+                  >
+                    @if (row.delta_minor === null) {
+                      —
+                    } @else {
+                      {{ row.delta_minor > 0 ? '+' : ''
+                      }}{{ formatMoney(row.delta_minor, currency()) }}
+                      <span class="text-xs">
+                        @if (row.delta_pct === null) {
+                          (new)
+                        } @else {
+                          ({{ formatDelta(row.delta_pct) }})
+                        }
+                      </span>
+                    }
+                  </td>
+                  <td class="px-4 py-3 text-right text-ink-muted tabular-nums">
+                    {{ formatPercent(row.share) }}
+                  </td>
+                  <td class="px-4 py-3 text-right tabular-nums">{{ row.transaction_count }}</td>
+                  <td class="px-5 py-3 text-right tabular-nums sm:px-6">
+                    {{ formatMoney(row.average_minor, currency()) }}
+                  </td>
+                </tr>
+              }
+            </tbody>
+            <tfoot class="border-t border-line font-semibold tabular-nums">
+              <tr>
+                <td class="px-5 py-3 sm:px-6">Total expenses</td>
+                <td class="px-4 py-3 text-right">
+                  {{ formatMoney(report.summary.expense_minor, currency()) }}
+                </td>
+                <td class="px-4 py-3"></td>
+                <td class="px-4 py-3"></td>
+                <td class="px-4 py-3 text-right">{{ formatPercent(1) }}</td>
+                <td class="px-4 py-3 text-right">{{ report.summary.expense_transaction_count }}</td>
+                <td class="px-5 py-3 text-right sm:px-6">
+                  {{ formatMoney(report.summary.average_expense_minor, currency()) }}
+                </td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      }
+    </section>
+  }
+</div>
