@@ -68,7 +68,7 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
                 stroke-linecap="round"
               />
             </svg>
-            <div class="mt-2 grid grid-cols-3 gap-3 text-center text-xs text-slate-400">
+            <div class="mt-2 grid grid-cols-3 gap-3 text-center text-xs text-slate-300">
               <div>
                 <p class="text-sm font-semibold text-slate-100">$4,820</p>
                 <p>Income</p>
