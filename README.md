@@ -5,8 +5,9 @@ track savings goals, and understand spending through a fast, accessible dashboar
 
 **Stack:** Angular · TypeScript · Python · FastAPI · Pydantic · PostgreSQL · Docker Compose · JWT
 
-> Status: Phase 3 (planning) complete — monthly budgets, savings goals,
-> and CSV import/export are live. See `docs/specs/04-roadmap.md`.
+> Status: v1 feature-complete — accounts, transactions, dashboard + analytics,
+> budgets, goals, and CSV import/export are live, with E2E and axe accessibility
+> scans in CI. See `docs/specs/04-roadmap.md` and `docs/architecture.md`.
 
 ---
 
@@ -31,6 +32,21 @@ DemoPass123!
 
 Or create your own account at `/register`.
 
+The demo workspace is seeded deterministically with 14 months of history,
+an overspent Dining budget, two savings goals, and one committed CSV import
+batch. Reseed it any time with `docker compose exec api python -m app.seed --reset`
+(or try the import wizard with `docs/demo/sample-bank.csv`).
+
+![Dashboard (dark)](docs/screenshots/dashboard-dark.png)
+
+| Budgets | Goals |
+|---|---|
+| ![Budgets](docs/screenshots/budgets.png) | ![Goals](docs/screenshots/goals.png) |
+
+| Analytics | CSV import |
+|---|---|
+| ![Analytics](docs/screenshots/analytics.png) | ![Import](docs/screenshots/import.png) |
+
 ### What you can do
 
 - **Overview** — monthly KPIs (income, spending, net, savings rate) with
@@ -40,6 +56,10 @@ Or create your own account at `/register`.
 - **Accounts** — derived balances, opening balances, archive/restore, colour coding.
 - **Categories & tags** — seeded defaults plus your own, archive-only categories,
   and cross-cutting tags that detach cleanly when deleted.
+- **Analytics** — arbitrary ranges and presets (this month → last 12 months,
+  year to date, custom) with account/category/kind/tag/search filters, summary
+  tiles, a zero-filled monthly series, and a sortable category table comparing
+  against the previous period. Filter state lives in the URL.
 - **Budgets** — per-category monthly limits with live spend, overspend flags,
   and suggestions from your trailing three-month average.
 - **Goals** — savings goals with a progress ring, pace against the deadline,
@@ -114,6 +134,9 @@ cd backend && uv run pytest
 
 # frontend unit
 cd frontend && npm run test -- --watch=false
+
+# frontend lint + types
+cd frontend && npm run lint && npm run typecheck
 
 # end-to-end (Playwright against the Compose stack)
 docker compose up --build -d

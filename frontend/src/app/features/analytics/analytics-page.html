@@ -25,57 +25,58 @@
     <div class="grid gap-3 lg:grid-cols-[auto_1fr_auto]">
       <select
         class="field lg:w-44"
-        [value]="preset()"
         (change)="setPreset($any($event.target).value)"
         aria-label="Date range preset"
       >
         @for (item of presets; track item.value) {
-          <option [value]="item.value">{{ item.label }}</option>
+          <option [value]="item.value" [selected]="item.value === preset()">
+            {{ item.label }}
+          </option>
         }
       </select>
 
       <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <select
           class="field"
-          [value]="accountFilter()"
           (change)="setAccountFilter($any($event.target).value)"
           aria-label="Filter by account"
         >
           <option value="">All accounts</option>
           @for (account of accounts(); track account.id) {
-            <option [value]="account.id">{{ accountLabel(account) }}</option>
+            <option [value]="account.id" [selected]="account.id === accountFilter()">
+              {{ accountLabel(account) }}
+            </option>
           }
         </select>
         <select
           class="field"
-          [value]="kindFilter()"
           (change)="setKindFilter($any($event.target).value)"
           aria-label="Filter by kind"
         >
           <option value="">All kinds</option>
-          <option value="expense">Expenses</option>
-          <option value="income">Income</option>
+          <option value="expense" [selected]="kindFilter() === 'expense'">Expenses</option>
+          <option value="income" [selected]="kindFilter() === 'income'">Income</option>
         </select>
         <select
           class="field"
-          [value]="categoryFilter()"
           (change)="setCategoryFilter($any($event.target).value)"
           aria-label="Filter by category"
         >
           <option value="">All categories</option>
           @for (category of categories(); track category.id) {
-            <option [value]="category.id">{{ category.name }}</option>
+            <option [value]="category.id" [selected]="category.id === categoryFilter()">
+              {{ category.name }}
+            </option>
           }
         </select>
         <select
           class="field"
-          [value]="tagFilter()"
           (change)="setTagFilter($any($event.target).value)"
           aria-label="Filter by tag"
         >
           <option value="">All tags</option>
           @for (tag of tags(); track tag.id) {
-            <option [value]="tag.id">#{{ tag.name }}</option>
+            <option [value]="tag.id" [selected]="tag.id === tagFilter()">#{{ tag.name }}</option>
           }
         </select>
       </div>
