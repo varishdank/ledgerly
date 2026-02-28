@@ -302,6 +302,8 @@ export interface GoalContribution {
   created_at: string;
 }
 
+export type GoalCadence = 'weekly' | 'monthly';
+
 export interface Goal {
   id: string;
   name: string;
@@ -312,6 +314,10 @@ export interface Goal {
   status: GoalState;
   pace: GoalPace;
   deadline: string | null;
+  cadence: GoalCadence | null;
+  suggested_contribution_minor: number | null;
+  reminder_due: boolean;
+  last_contribution_on: string | null;
   note: string | null;
   contribution_count: number;
   created_at: string;
@@ -326,6 +332,7 @@ export interface GoalPayload {
   name: string;
   target_minor: number;
   deadline?: string | null;
+  cadence?: GoalCadence | null;
   note?: string | null;
 }
 
@@ -333,6 +340,7 @@ export interface GoalUpdatePayload {
   name?: string;
   target_minor?: number;
   deadline?: string | null;
+  cadence?: GoalCadence | null;
   note?: string | null;
 }
 

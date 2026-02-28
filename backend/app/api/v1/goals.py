@@ -64,6 +64,15 @@ async def update_goal(
     return await service.update(user, goal_id, payload)
 
 
+@router.post("/{goal_id}/reminder/dismiss", response_model=GoalDetail)
+async def dismiss_goal_reminder(
+    goal_id: UUID,
+    user: User = Depends(get_current_user),
+    service: GoalService = Depends(get_service),
+) -> GoalDetail:
+    return await service.dismiss_reminder(user, goal_id)
+
+
 @router.post("/{goal_id}/archive", response_model=GoalDetail)
 async def archive_goal(
     goal_id: UUID,

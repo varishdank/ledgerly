@@ -148,8 +148,42 @@
               @if (goal.note) {
                 <p class="mt-2 line-clamp-2 text-xs text-ink-muted">{{ goal.note }}</p>
               }
+              @if (suggestedLabel(goal); as label) {
+                <p class="mt-2 text-xs font-medium text-accent-strong">{{ label }}</p>
+              }
             </div>
           </div>
+
+          @if (goal.reminder_due) {
+            <div
+              class="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-accent/25 bg-accent-soft px-3.5 py-2.5"
+              role="status"
+            >
+              <p class="text-sm">
+                <span class="font-semibold text-accent-strong">Time for a contribution.</span>
+                <span class="text-ink-muted">
+                  Suggested {{ formatMoney(goal.suggested_contribution_minor!, currency()) }} this
+                  {{ cadenceUnit(goal.cadence) }}.
+                </span>
+              </p>
+              <div class="flex flex-wrap gap-1">
+                <button
+                  type="button"
+                  class="btn-primary h-8 px-3 text-xs"
+                  (click)="openContribution(goal, goal.suggested_contribution_minor)"
+                >
+                  Add suggested amount
+                </button>
+                <button
+                  type="button"
+                  class="btn-ghost h-8 px-3 text-xs"
+                  (click)="dismissReminder(goal)"
+                >
+                  Remind me later
+                </button>
+              </div>
+            </div>
+          }
 
           <div
             class="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3"
@@ -323,6 +357,19 @@
         </div>
 
         <div>
+          <label class="label" for="goal-cadence">Contribution reminders</label>
+          <select id="goal-cadence" class="field" formControlName="cadence">
+            <option value="monthly">Monthly suggestion</option>
+            <option value="weekly">Weekly suggestion</option>
+            <option value="">No reminders</option>
+          </select>
+          <p class="hint">
+            We suggest splitting what remains across the periods left until your deadline (12 months
+            / 52 weeks without one) and prompt you once per period.
+          </p>
+        </div>
+
+        <div>
           <label class="label" for="goal-note"
             >Note <span class="font-normal text-ink-muted">(optional)</span></label
           >
@@ -441,6 +488,15 @@
             ></div>
           </div>
           <p class="mt-1.5 text-xs text-ink-muted">{{ progressPercent(goal) }}% of the target</p>
+
+          @if (suggestedLabel(goal); as label) {
+            <p class="mt-1.5 text-xs font-medium text-accent-strong">
+              {{ label }}
+              @if (goal.reminder_due) {
+                · due this {{ cadenceUnit(goal.cadence) }}
+              }
+            </p>
+          }
 
           @if (goal.note) {
             <p class="mt-4 rounded-lg border border-line px-3 py-2 text-sm text-ink-muted">

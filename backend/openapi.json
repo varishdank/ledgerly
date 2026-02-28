@@ -2216,6 +2216,54 @@
         }
       }
     },
+    "/api/v1/goals/{goal_id}/reminder/dismiss": {
+      "post": {
+        "tags": [
+          "Goals"
+        ],
+        "summary": "Dismiss Goal Reminder",
+        "operationId": "dismiss_goal_reminder_api_v1_goals__goal_id__reminder_dismiss_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "goal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Goal Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/goals/{goal_id}/archive": {
       "post": {
         "tags": [
@@ -4094,6 +4142,14 @@
         ],
         "title": "DetectedFileRead"
       },
+      "GoalCadence": {
+        "type": "string",
+        "enum": [
+          "weekly",
+          "monthly"
+        ],
+        "title": "GoalCadence"
+      },
       "GoalCreate": {
         "properties": {
           "name": {
@@ -4119,6 +4175,16 @@
               }
             ],
             "title": "Deadline"
+          },
+          "cadence": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GoalCadence"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "note": {
             "anyOf": [
@@ -4199,6 +4265,43 @@
             ],
             "title": "Deadline"
           },
+          "cadence": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GoalCadence"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "suggested_contribution_minor": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggested Contribution Minor"
+          },
+          "reminder_due": {
+            "type": "boolean",
+            "title": "Reminder Due"
+          },
+          "last_contribution_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Contribution On"
+          },
           "note": {
             "anyOf": [
               {
@@ -4243,6 +4346,10 @@
           "status",
           "pace",
           "deadline",
+          "cadence",
+          "suggested_contribution_minor",
+          "reminder_due",
+          "last_contribution_on",
           "note",
           "contribution_count",
           "created_at",
@@ -4309,6 +4416,43 @@
             ],
             "title": "Deadline"
           },
+          "cadence": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GoalCadence"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "suggested_contribution_minor": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggested Contribution Minor"
+          },
+          "reminder_due": {
+            "type": "boolean",
+            "title": "Reminder Due"
+          },
+          "last_contribution_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Contribution On"
+          },
           "note": {
             "anyOf": [
               {
@@ -4346,6 +4490,10 @@
           "status",
           "pace",
           "deadline",
+          "cadence",
+          "suggested_contribution_minor",
+          "reminder_due",
+          "last_contribution_on",
           "note",
           "contribution_count",
           "created_at",
@@ -4392,6 +4540,16 @@
               }
             ],
             "title": "Deadline"
+          },
+          "cadence": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GoalCadence"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "note": {
             "anyOf": [

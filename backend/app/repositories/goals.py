@@ -8,7 +8,7 @@ from uuid import UUID
 from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.enums import GoalStatus
+from app.models.enums import GoalCadence, GoalStatus
 from app.models.planning import GoalContribution, SavingsGoal
 
 
@@ -17,6 +17,7 @@ class GoalAggregate:
     goal: SavingsGoal
     contributed_minor: int
     contribution_count: int
+    last_contribution_on: date | None = None
 
 
 class GoalRepository:
@@ -26,8 +27,14 @@ class GoalRepository:
     def _aggregate_query(self, user_id: UUID) -> Any:
         contributed = func.coalesce(func.sum(GoalContribution.amount_minor), 0)
         count = func.count(GoalContribution.id)
+        last_on = func.max(GoalContribution.contributed_on)
         return (
-            select(SavingsGoal, contributed.label("contributed"), count.label("count"))
+            select(
+                SavingsGoal,
+                contributed.label("contributed"),
+                count.label("count"),
+                last_on.label("last_on"),
+            )
             .outerjoin(
                 GoalContribution,
                 and_(
@@ -48,8 +55,13 @@ class GoalRepository:
             stmt = stmt.where(SavingsGoal.status != GoalStatus.ARCHIVED)
         rows = (await self.session.execute(stmt)).all()
         return [
-            GoalAggregate(goal=goal, contributed_minor=int(total), contribution_count=int(count))
-            for goal, total, count in rows
+            GoalAggregate(
+                goal=goal,
+                contributed_minor=int(total),
+                contribution_count=int(count),
+                last_contribution_on=last_on,
+            )
+            for goal, total, count, last_on in rows
         ]
 
     async def get_with_progress(self, user_id: UUID, goal_id: UUID) -> GoalAggregate | None:
@@ -57,8 +69,13 @@ class GoalRepository:
         row = (await self.session.execute(stmt)).first()
         if row is None:
             return None
-        goal, total, count = row
-        return GoalAggregate(goal=goal, contributed_minor=int(total), contribution_count=int(count))
+        goal, total, count, last_on = row
+        return GoalAggregate(
+            goal=goal,
+            contributed_minor=int(total),
+            contribution_count=int(count),
+            last_contribution_on=last_on,
+        )
 
     async def get(self, user_id: UUID, goal_id: UUID) -> SavingsGoal | None:
         stmt = select(SavingsGoal).where(SavingsGoal.id == goal_id, SavingsGoal.user_id == user_id)
@@ -112,6 +129,7 @@ class GoalRepository:
         name: str,
         target_minor: int,
         deadline: date | None,
+        cadence: GoalCadence | None,
         note: str | None,
     ) -> SavingsGoal:
         goal = SavingsGoal(
@@ -119,6 +137,7 @@ class GoalRepository:
             name=name,
             target_minor=target_minor,
             deadline=deadline,
+            cadence=cadence,
             note=note,
         )
         self.session.add(goal)

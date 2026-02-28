@@ -183,6 +183,10 @@ export class FinanceApi {
     return this.http.post<GoalDetail>(`/api/v1/goals/${id}/archive`, {});
   }
 
+  dismissGoalReminder(id: string): Observable<GoalDetail> {
+    return this.http.post<GoalDetail>(`/api/v1/goals/${id}/reminder/dismiss`, {});
+  }
+
   deleteGoal(id: string): Observable<void> {
     return this.http.delete<void>(`/api/v1/goals/${id}`);
   }

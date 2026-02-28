@@ -6,6 +6,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.models.enums import GoalCadence
 from app.schemas.accounts import MINOR_LIMIT
 
 GoalState = Literal["active", "achieved", "archived"]
@@ -18,6 +19,7 @@ class GoalCreate(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     target_minor: int = Field(ge=1, le=MINOR_LIMIT)
     deadline: date | None = None
+    cadence: GoalCadence | None = None
     note: str | None = Field(default=None, max_length=500)
 
 
@@ -27,6 +29,7 @@ class GoalUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=80)
     target_minor: int | None = Field(default=None, ge=1, le=MINOR_LIMIT)
     deadline: date | None = None
+    cadence: GoalCadence | None = None
     note: str | None = Field(default=None, max_length=500)
 
 
@@ -69,6 +72,10 @@ class GoalRead(BaseModel):
     status: GoalState
     pace: GoalPace
     deadline: date | None
+    cadence: GoalCadence | None
+    suggested_contribution_minor: int | None
+    reminder_due: bool
+    last_contribution_on: date | None
     note: str | None
     contribution_count: int
     created_at: datetime

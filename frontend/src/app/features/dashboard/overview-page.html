@@ -65,6 +65,34 @@
     </div>
   }
 
+  @if (dueGoals().length > 0) {
+    <section
+      class="mt-6 rounded-xl border border-accent/25 bg-accent-soft px-5 py-4"
+      aria-label="Goal contributions due"
+    >
+      <p class="text-sm font-semibold text-accent-strong">Time for a goal contribution</p>
+      <ul class="mt-2 space-y-1.5 text-sm">
+        @for (goal of dueGoals(); track goal.id) {
+          <li class="flex flex-wrap items-center justify-between gap-2">
+            <span>
+              <span class="font-medium">{{ goal.name }}</span>
+              <span class="text-ink-muted">
+                — suggested
+                {{
+                  goal.suggested_contribution_minor !== null
+                    ? formatMoney(goal.suggested_contribution_minor, currency())
+                    : ''
+                }}
+                this {{ cadenceUnit(goal.cadence) }}
+              </span>
+            </span>
+            <a routerLink="/goals" class="btn-primary h-8 px-3 text-xs">Review goal</a>
+          </li>
+        }
+      </ul>
+    </section>
+  }
+
   @if (loading() && !data()) {
     <div class="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-hidden="true">
       @for (index of [1, 2, 3, 4]; track index) {

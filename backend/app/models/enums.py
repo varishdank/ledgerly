@@ -27,6 +27,11 @@ class GoalStatus(StrEnum):
     ARCHIVED = "archived"
 
 
+class GoalCadence(StrEnum):
+    WEEKLY = "weekly"
+    MONTHLY = "monthly"
+
+
 class ImportStatus(StrEnum):
     ANALYZED = "analyzed"
     MAPPED = "mapped"

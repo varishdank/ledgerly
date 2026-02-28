@@ -16,6 +16,7 @@ from app.db.session import SessionFactory
 from app.models import Account, Budget, Category, GoalContribution, SavingsGoal, Transaction, User
 from app.models.enums import (
     AccountType,
+    GoalCadence,
     GoalStatus,
     ImportRowStatus,
     ImportStatus,
@@ -167,6 +168,7 @@ async def _seed(session: AsyncSession, settings: Settings) -> None:
         target_minor=450_000,
         note="Flights and ten days",
         deadline=today + timedelta(days=240),
+        cadence=GoalCadence.MONTHLY,
         status=GoalStatus.ACTIVE,
     )
     emergency = SavingsGoal(
@@ -174,6 +176,7 @@ async def _seed(session: AsyncSession, settings: Settings) -> None:
         name="Emergency fund",
         target_minor=1_000_000,
         deadline=today + timedelta(days=365),
+        cadence=GoalCadence.MONTHLY,
         status=GoalStatus.ACTIVE,
     )
     session.add_all([japan, emergency])

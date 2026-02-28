@@ -27,6 +27,57 @@ test('creating a goal and logging a contribution updates progress', async ({ pag
   await expect(page.getByText(/\$750\.00 to go/)).toBeVisible();
 });
 
+test('monthly cadence suggests an amount, prompts when due, and dismisses', async ({
+  page,
+  request,
+}) => {
+  const user = await registerAndLogin(page, request);
+
+  const deadline = new Date();
+  deadline.setDate(deadline.getDate() + 60);
+
+  await page.goto('/goals');
+  await page
+    .getByRole('button', { name: /create your first goal|new goal/i })
+    .first()
+    .click();
+  await page.getByLabel('Name').fill('Rainy day fund');
+  await page.getByLabel(/Target/).fill('1200');
+  await page.getByLabel(/Deadline/).fill(deadline.toISOString().slice(0, 10));
+  await page.getByLabel('Contribution reminders').selectOption('monthly');
+  await page.getByRole('button', { name: 'Create goal' }).click();
+
+  await expect(page.getByText(/Suggested \$.*\/ month/)).toBeVisible();
+  await expect(page.getByText('Time for a contribution.')).toHaveCount(0);
+
+  const goalsResponse = await request.get('/api/v1/goals', {
+    headers: { Authorization: `Bearer ${user.accessToken}` },
+  });
+  const [goal] = await goalsResponse.json();
+  const lastMonth = new Date();
+  lastMonth.setDate(1);
+  lastMonth.setMonth(lastMonth.getMonth() - 1);
+  lastMonth.setDate(15);
+  const contribution = await request.post(`/api/v1/goals/${goal.id}/contributions`, {
+    headers: { Authorization: `Bearer ${user.accessToken}` },
+    data: {
+      amount_minor: 10_000,
+      contributed_on: lastMonth.toISOString().slice(0, 10),
+    },
+  });
+  expect(contribution.status()).toBe(201);
+
+  await page.goto('/goals');
+  await expect(page.getByText('Time for a contribution.')).toBeVisible();
+
+  await page.goto('/');
+  await expect(page.getByText('Time for a goal contribution')).toBeVisible();
+
+  await page.goto('/goals');
+  await page.getByRole('button', { name: 'Remind me later' }).click();
+  await expect(page.getByText('Time for a contribution.')).toHaveCount(0);
+});
+
 test('editing goal details from the log dialog opens above it and saves back to the dialog', async ({
   page,
   request,

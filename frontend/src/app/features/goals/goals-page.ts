@@ -66,6 +66,7 @@ export class GoalsPage {
     name: this.fb.nonNullable.control('', [Validators.required, Validators.maxLength(80)]),
     target: this.fb.nonNullable.control('', [Validators.required]),
     deadline: this.fb.nonNullable.control(''),
+    cadence: this.fb.nonNullable.control<'monthly' | 'weekly' | ''>(''),
     note: this.fb.nonNullable.control('', [Validators.maxLength(500)]),
   });
 
@@ -93,7 +94,7 @@ export class GoalsPage {
 
   protected openCreate(): void {
     this.editingId.set(null);
-    this.form.reset({ name: '', target: '', deadline: '', note: '' });
+    this.form.reset({ name: '', target: '', deadline: '', cadence: 'monthly', note: '' });
     this.formError.set(null);
     this.formOpen.set(true);
   }
@@ -104,6 +105,7 @@ export class GoalsPage {
       name: goal.name,
       target: majorFromMinor(goal.target_minor, this.currency()),
       deadline: goal.deadline ?? '',
+      cadence: goal.cadence ?? '',
       note: goal.note ?? '',
     });
     this.formError.set(null);
@@ -133,6 +135,7 @@ export class GoalsPage {
       name: value.name.trim(),
       target_minor: target,
       deadline: value.deadline || null,
+      cadence: value.cadence ? value.cadence : null,
       note: value.note.trim() ? value.note.trim() : null,
     };
 
@@ -223,14 +226,17 @@ export class GoalsPage {
     }
   }
 
-  protected async openContribution(goal: Goal): Promise<void> {
+  protected async openContribution(
+    goal: Goal,
+    suggestedAmountMinor?: number | null,
+  ): Promise<void> {
     await this.openDetail(goal);
     if (this.detailOpen()) {
-      this.toggleContributionForm();
+      this.toggleContributionForm(suggestedAmountMinor);
     }
   }
 
-  protected toggleContributionForm(): void {
+  protected toggleContributionForm(suggestedAmountMinor?: number | null): void {
     if (this.contributionFormOpen() && !this.editingContributionId()) {
       this.contributionFormOpen.set(false);
       return;
@@ -238,11 +244,35 @@ export class GoalsPage {
     this.editingContributionId.set(null);
     this.contributionError.set(null);
     this.contributionForm.reset({
-      amount: '',
+      amount:
+        suggestedAmountMinor != null ? majorFromMinor(suggestedAmountMinor, this.currency()) : '',
       contributed_on: this.today,
       note: '',
     });
     this.contributionFormOpen.set(true);
+  }
+
+  protected async dismissReminder(goal: Goal): Promise<void> {
+    try {
+      await firstValueFrom(this.api.dismissGoalReminder(goal.id));
+      await this.load();
+      if (this.detailOpen()) {
+        await this.openDetail(goal.id);
+      }
+    } catch (error) {
+      this.toast.error(ApiError.from(error).message);
+    }
+  }
+
+  protected cadenceUnit(cadence: Goal['cadence']): string {
+    return cadence === 'weekly' ? 'week' : 'month';
+  }
+
+  protected suggestedLabel(goal: Goal): string | null {
+    if (goal.suggested_contribution_minor === null) {
+      return null;
+    }
+    return `Suggested ${formatMoney(goal.suggested_contribution_minor, this.currency())} / ${this.cadenceUnit(goal.cadence)}`;
   }
 
   protected editContribution(contribution: GoalContribution): void {

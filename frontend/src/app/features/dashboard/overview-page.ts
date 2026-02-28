@@ -17,7 +17,7 @@ import {
   formatShortMonth,
   shiftMonth,
 } from '../../core/money';
-import { DashboardResponse } from '../../core/models';
+import { DashboardResponse, Goal } from '../../core/models';
 import { ThemeService } from '../../core/theme.service';
 
 Chart.register(...registerables);
@@ -35,6 +35,7 @@ export class OverviewPage {
 
   protected readonly month = signal(currentMonthKeyIn(this.auth.user()?.timezone));
   protected readonly data = signal<DashboardResponse | null>(null);
+  protected readonly dueGoals = signal<Goal[]>([]);
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
 
@@ -156,6 +157,16 @@ export class OverviewPage {
     } finally {
       this.loading.set(false);
     }
+    try {
+      const goals = await firstValueFrom(this.api.goals(false));
+      this.dueGoals.set(goals.filter((goal) => goal.reminder_due));
+    } catch {
+      this.dueGoals.set([]);
+    }
+  }
+
+  protected cadenceUnit(cadence: Goal['cadence']): string {
+    return cadence === 'weekly' ? 'week' : 'month';
   }
 
   protected changeMonth(value: string): void {

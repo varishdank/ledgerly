@@ -20,7 +20,7 @@ from sqlalchemy.dialects.postgresql import UUID as PGUUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
-from app.models.enums import GoalStatus, enum_type
+from app.models.enums import GoalCadence, GoalStatus, enum_type
 
 
 class Budget(Base):
@@ -73,6 +73,8 @@ class SavingsGoal(Base):
     target_minor: Mapped[int] = mapped_column(BigInteger, nullable=False)
     note: Mapped[str | None] = mapped_column(Text)
     deadline: Mapped[date | None] = mapped_column(Date)
+    cadence: Mapped[GoalCadence | None] = mapped_column(enum_type(GoalCadence, "goal_cadence"))
+    reminder_dismissed_period: Mapped[date | None] = mapped_column(Date)
     status: Mapped[GoalStatus] = mapped_column(
         enum_type(GoalStatus, "goal_status"), nullable=False, server_default=text("'active'")
     )

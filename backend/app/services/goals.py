@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from datetime import UTC, datetime
+import math
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from uuid import UUID
 from zoneinfo import ZoneInfo
@@ -9,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import Conflict, NotFound, Unprocessable
 from app.core.time import user_today
-from app.models.enums import GoalStatus
+from app.models.enums import GoalCadence, GoalStatus
 from app.models.planning import GoalContribution, SavingsGoal
 from app.models.user import User
 from app.repositories.goals import GoalAggregate, GoalRepository
@@ -50,6 +51,7 @@ class GoalService:
             name=payload.name,
             target_minor=payload.target_minor,
             deadline=payload.deadline,
+            cadence=payload.cadence,
             note=payload.note,
         )
         await self.session.commit()
@@ -77,10 +79,23 @@ class GoalService:
             goal.target_minor = payload.target_minor
         if "deadline" in provided:
             goal.deadline = payload.deadline
+        if "cadence" in provided:
+            goal.cadence = payload.cadence
+            goal.reminder_dismissed_period = None
         if "note" in provided:
             goal.note = payload.note
         goal.updated_at = datetime.now(UTC)
         await self.session.commit()
+        return await self.detail(user, goal_id)
+
+    async def dismiss_reminder(self, user: User, goal_id: UUID) -> GoalDetail:
+        goal = await self._goal(user, goal_id)
+        if goal.cadence is not None:
+            goal.reminder_dismissed_period = self._period_start(
+                user_today(user.timezone), goal.cadence
+            )
+            goal.updated_at = datetime.now(UTC)
+            await self.session.commit()
         return await self.detail(user, goal_id)
 
     async def archive(self, user: User, goal_id: UUID) -> GoalDetail:
@@ -200,21 +215,75 @@ class GoalService:
         contributed = aggregate.contributed_minor
         target = goal.target_minor
         progress = round(min(1.0, contributed / target), 4)
+        remaining = max(0, target - contributed)
+        status = self._status(goal, contributed)
         return {
             "id": goal.id,
             "name": goal.name,
             "target_minor": target,
             "contributed_minor": contributed,
-            "remaining_minor": max(0, target - contributed),
+            "remaining_minor": remaining,
             "progress": progress,
-            "status": self._status(goal, contributed),
+            "status": status,
             "pace": self._pace(user, goal, contributed, target),
             "deadline": goal.deadline,
+            "cadence": goal.cadence,
+            "suggested_contribution_minor": self._suggested(user, goal, remaining, status),
+            "reminder_due": self._reminder_due(user, goal, aggregate, remaining, status),
+            "last_contribution_on": aggregate.last_contribution_on,
             "note": goal.note,
             "contribution_count": aggregate.contribution_count,
             "created_at": goal.created_at,
             "updated_at": goal.updated_at,
         }
+
+    @staticmethod
+    def _period_start(day: date, cadence: GoalCadence) -> date:
+        if cadence == GoalCadence.WEEKLY:
+            return day - timedelta(days=day.weekday())
+        return day.replace(day=1)
+
+    @classmethod
+    def _suggested(
+        cls, user: User, goal: SavingsGoal, remaining: int, status: GoalState
+    ) -> int | None:
+        if goal.cadence is None or remaining <= 0 or status != "active":
+            return None
+        today = user_today(user.timezone)
+        if goal.deadline is not None:
+            if goal.cadence == GoalCadence.WEEKLY:
+                periods = max(1, math.ceil((goal.deadline - today).days / 7))
+            else:
+                months = (goal.deadline.year - today.year) * 12 + (
+                    goal.deadline.month - today.month
+                )
+                periods = max(1, months)
+        else:
+            # No deadline to aim at: spread the remainder over the next year.
+            periods = 52 if goal.cadence == GoalCadence.WEEKLY else 12
+        return math.ceil(remaining / periods)
+
+    @classmethod
+    def _reminder_due(
+        cls,
+        user: User,
+        goal: SavingsGoal,
+        aggregate: GoalAggregate,
+        remaining: int,
+        status: GoalState,
+    ) -> bool:
+        if goal.cadence is None or remaining <= 0 or status != "active":
+            return False
+        today = user_today(user.timezone)
+        current_period = cls._period_start(today, goal.cadence)
+        if goal.reminder_dismissed_period == current_period:
+            return False
+        # Due once a new week/month starts with nothing logged in it.
+        # Contributing in-period or dismissing both clear it until next period.
+        reference = aggregate.last_contribution_on
+        if reference is None:
+            reference = goal.created_at.astimezone(ZoneInfo(user.timezone)).date()
+        return cls._period_start(reference, goal.cadence) < current_period
 
     @staticmethod
     def _status(goal: SavingsGoal, contributed: int) -> GoalState:
