@@ -297,3 +297,16 @@ async def test_import_history_lists_batches(client: AsyncClient, bearer: dict[st
     assert batch["filename"] == "sample.csv"
     assert batch["account"]["name"] == "Everyday Checking"
     assert batch["status"] == "mapped"
+
+
+async def test_slash_date_format_disambiguated_by_day_components(
+    client: AsyncClient, bearer: dict[str, str]
+) -> None:
+    account = await create_account(client, bearer)
+    uk_content = "Date,Description,Amount\n05/11/2026,Small day,-10.00\n30/11/2026,Big day,-20.00\n"
+    uk = await _upload(client, bearer, account["id"], content=uk_content)
+    assert uk.json()["suggested_mapping"]["date_format"] == "DD/MM/YYYY"
+
+    us_content = "Date,Description,Amount\n11/05/2026,Small day,-10.00\n11/30/2026,Big day,-20.00\n"
+    us = await _upload(client, bearer, account["id"], content=us_content)
+    assert us.json()["suggested_mapping"]["date_format"] == "MM/DD/YYYY"

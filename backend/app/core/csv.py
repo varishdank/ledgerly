@@ -308,7 +308,19 @@ def _detect_date_format(values: list[str]) -> DateFormat:
             return "DD.MM.YYYY"
         if re.match(r"^\d{1,2}/\d{1,2}/\d{2}$", text):
             return "MM/DD/YY"
-        if re.match(r"^\d{1,2}/\d{1,2}/\d{4}", text):
+    # Ambiguous slash dates (d/m/Y vs m/d/Y): disambiguate from the sampled
+    # components — a component above 12 can only be a day. (Monzo exports
+    # DD/MM/YYYY; US banks do the opposite. Guessing wrong silently
+    # invalidates every row with a day over 12.)
+    slash_dates = [
+        match
+        for value in values
+        if (match := re.match(r"^(\d{1,2})/(\d{1,2})/\d{4}", value.strip()))
+    ]
+    if slash_dates:
+        if any(int(match.group(1)) > 12 for match in slash_dates):
+            return "DD/MM/YYYY"
+        if any(int(match.group(2)) > 12 for match in slash_dates):
             return "MM/DD/YYYY"
     return "MM/DD/YYYY"
 
