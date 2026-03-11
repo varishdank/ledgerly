@@ -23,7 +23,7 @@ docker compose up --build
 | API docs | http://localhost:8000/api/v1/docs |
 | Health | http://localhost:8000/health/ready |
 
-Demo account (seeded on first boot):
+Demo account (seeded on first boot, GBP · Europe/London):
 
 ```
 demo@ledgerly.app

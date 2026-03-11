@@ -83,8 +83,8 @@ async def _seed(session: AsyncSession, settings: Settings) -> None:
         email=settings.demo_email.lower(),
         password_hash=hash_password(settings.demo_password),
         display_name="Maya Chen",
-        base_currency="USD",
-        timezone="America/New_York",
+        base_currency="GBP",
+        timezone="Europe/London",
         last_login_at=datetime.now(UTC),
     )
     session.add(user)
@@ -97,7 +97,7 @@ async def _seed(session: AsyncSession, settings: Settings) -> None:
             user_id=user.id,
             name=name,
             type=account_type,
-            currency="USD",
+            currency="GBP",
             opening_balance_minor=opening,
             color=color,
         )
