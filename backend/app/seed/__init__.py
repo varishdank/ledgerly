@@ -37,15 +37,15 @@ DEMO_ACCOUNTS = (
 # Current-month rows keep recognizable descriptions for screenshots and the
 # reviewer walkthrough; Dining deliberately exceeds its $500 budget.
 CURRENT_MONTH_TRANSACTIONS = (
-    ("Groceries", 8_421, "Whole Foods Market", 7),
-    ("Dining", 2_450, "Blue Bottle Coffee", 6),
+    ("Groceries", 8_421, "FreshMart Market", 7),
+    ("Dining", 2_450, "Coffee House", 6),
     ("Transport", 3_200, "Metro reload", 5),
-    ("Shopping", 5_900, "Uniqlo", 4),
-    ("Groceries", 6_110, "Trader Joe's", 3),
-    ("Dining", 4_780, "Nopa Kitchen", 2),
-    ("Groceries", 7_640, "Safeway", 1),
-    ("Dining", 51_200, "Nopa Kitchen — group dinner", 1),
-    ("Transport", 1_850, "Lyft", 0),
+    ("Shopping", 5_900, "Clothing Store", 4),
+    ("Groceries", 6_110, "Corner Grocery", 3),
+    ("Dining", 4_780, "Bistro Kitchen", 2),
+    ("Groceries", 7_640, "Supermarket", 1),
+    ("Dining", 51_200, "Bistro Kitchen — group dinner", 1),
+    ("Transport", 1_850, "Ride Share", 0),
 )
 
 CURRENT_MONTH_INCOME = (
@@ -282,9 +282,9 @@ async def _seed_import_batch(
 ) -> None:
     previous_month = add_months(today.replace(day=1), -1)
     samples = (
-        ("SHELL OIL 57442", 4_520, "Transport", 20),
-        ("TRADER JOES #123", 6_110, "Groceries", 14),
-        ("AMAZON MKTPLACE", 3_399, "Shopping", 9),
+        ("FUEL STATION 442", 4_520, "Transport", 20),
+        ("GROCERY STORE #123", 6_110, "Groceries", 14),
+        ("ONLINE MARKETPLACE", 3_399, "Shopping", 9),
     )
     content = "Date,Description,Amount\n" + "\n".join(
         f"{_clamp_day(previous_month, day).isoformat()},{desc},-{amount / 100:.2f}"
