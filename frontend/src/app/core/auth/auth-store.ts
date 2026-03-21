@@ -14,6 +14,7 @@ export class AuthStore {
 
   private bootstrapped = false;
   private refreshInFlight: Promise<boolean> | null = null;
+  private expiryInFlight: Promise<void> | null = null;
 
   readonly user = this.session.user;
 
@@ -72,6 +73,35 @@ export class AuthStore {
         });
     }
     return this.refreshInFlight;
+  }
+
+  /**
+   * The server rejected the session and refreshing did not recover it (expired
+   * or revoked refresh token). Clear local state and send the user to login
+   * with a friendly explanation instead of leaking raw API errors.
+   */
+  expireSession(): Promise<void> {
+    if (!this.expiryInFlight) {
+      this.expiryInFlight = this.expireSessionOnce().finally(() => {
+        this.expiryInFlight = null;
+      });
+    }
+    return this.expiryInFlight;
+  }
+
+  private async expireSessionOnce(): Promise<void> {
+    const wasAuthenticated = this.session.isAuthenticated();
+    this.session.clear();
+    if (!wasAuthenticated) {
+      return;
+    }
+    const currentUrl = this.router.url;
+    if (currentUrl.startsWith('/login') || currentUrl.startsWith('/register')) {
+      return;
+    }
+    await this.router.navigate(['/login'], {
+      queryParams: { returnUrl: currentUrl, reason: 'expired' },
+    });
   }
 
   async updateProfile(payload: UpdateProfilePayload): Promise<User> {

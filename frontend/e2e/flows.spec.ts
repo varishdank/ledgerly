@@ -25,6 +25,36 @@ test('demo login works and dark mode toggle persists', async ({ page }) => {
     .toBe(true);
 });
 
+test('expired session redirects to login with a friendly message', async ({ page, request }) => {
+  await registerAndLogin(page, request);
+
+  // Simulate the server rejecting the session: data calls 401 and the
+  // refresh cookie can no longer mint a new access token.
+  await page.route('**/api/v1/transactions*', (route) =>
+    route.fulfill({
+      status: 401,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        error: { code: 'session_revoked', message: 'Session is no longer valid.' },
+      }),
+    }),
+  );
+  await page.route('**/api/v1/auth/refresh', (route) =>
+    route.fulfill({
+      status: 401,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        error: { code: 'invalid_token', message: 'Session is no longer valid.' },
+      }),
+    }),
+  );
+
+  await page.getByRole('link', { name: 'Transactions' }).click();
+
+  await expect(page).toHaveURL(/\/login\?.*reason=expired/);
+  await expect(page.getByText('Your session expired. Please sign in again.')).toBeVisible();
+});
+
 test('deleting a transaction removes it and Undo restores it', async ({ page, request }) => {
   const user = await registerAndLogin(page, request);
   const account = await createAccount(request, user);

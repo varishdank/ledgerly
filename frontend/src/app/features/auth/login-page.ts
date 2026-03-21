@@ -24,6 +24,7 @@ export class LoginPage {
 
   protected readonly signedOut = this.route.snapshot.queryParamMap.get('signedOut');
   protected readonly deleted = this.route.snapshot.queryParamMap.get('deleted');
+  protected readonly expired = this.route.snapshot.queryParamMap.get('reason') === 'expired';
 
   protected readonly form = this.fb.nonNullable.group({
     email: ['', [Validators.required, Validators.email]],

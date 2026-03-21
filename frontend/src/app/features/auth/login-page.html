@@ -4,7 +4,14 @@
     <p class="mt-1.5 text-sm text-ink-muted">Sign in to pick up where you left off.</p>
   </div>
 
-  @if (signedOut === 'all') {
+  @if (expired) {
+    <p
+      class="mt-5 rounded-lg border border-line bg-surface-muted px-3.5 py-2.5 text-sm text-ink-muted"
+      role="status"
+    >
+      Your session expired. Please sign in again.
+    </p>
+  } @else if (signedOut === 'all') {
     <p
       class="mt-5 rounded-lg border border-positive/30 bg-positive-soft px-3.5 py-2.5 text-sm text-positive"
       role="status"
