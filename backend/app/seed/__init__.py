@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import calendar
 import hashlib
+import math
+import random
 from datetime import UTC, date, datetime, timedelta
 
 import structlog
@@ -34,38 +36,71 @@ DEMO_ACCOUNTS = (
     ("Travel Card", AccountType.CREDIT_CARD, -64_000),
 )
 
-# Current-month rows keep recognizable descriptions for screenshots and the
-# reviewer walkthrough; Dining deliberately exceeds its $500 budget.
-CURRENT_MONTH_TRANSACTIONS = (
-    ("Groceries", 8_421, "FreshMart Market", 7),
-    ("Dining", 2_450, "Coffee House", 6),
-    ("Transport", 3_200, "Metro reload", 5),
-    ("Shopping", 5_900, "Clothing Store", 4),
-    ("Groceries", 6_110, "Corner Grocery", 3),
-    ("Dining", 4_780, "Bistro Kitchen", 2),
-    ("Groceries", 7_640, "Supermarket", 1),
-    ("Dining", 51_200, "Bistro Kitchen — group dinner", 1),
-    ("Transport", 1_850, "Ride Share", 0),
+# The demo workspace is generated, not hardcoded: a seeded PRNG produces a
+# plausible year of transactions (plus the current partial month) ending
+# today, so reseeding on any date yields fresh, realistic sample data.
+# Fixed seed on purpose: reseeding on the same day reproduces the same
+# numbers, which keeps screenshots and walkthroughs stable. The dates
+# still move with "today", so a reseed next month looks fresh.
+GENERATOR_SEED = 20261214
+HISTORY_MONTHS = 12
+
+MERCHANTS: dict[str, tuple[str, ...]] = {
+    "Housing": ("Rent Payment",),
+    "Utilities": ("Utility Bill", "Electric Utility", "Internet Provider"),
+    "Groceries": (
+        "FreshMart Market",
+        "Corner Grocery",
+        "Supermarket",
+        "City Grocery",
+        "Farmers Market",
+    ),
+    "Dining": ("Coffee House", "Bistro Kitchen", "Noodle Bar", "Pizza Place", "Bakery Cafe"),
+    "Transport": ("Metro Reload", "Ride Share", "City Transit", "Parking"),
+    "Health": ("Pharmacy", "Dentist", "Clinic"),
+    "Entertainment": ("Cinema", "Theater Tickets", "Museum Tickets"),
+    "Shopping": ("Clothing Store", "Online Marketplace", "Electronics Store", "Home Goods"),
+    "Subscriptions": ("Streaming Service", "Music Subscription", "Cloud Storage"),
+    "Travel": ("Hotel Booking", "Flight Booking", "Train Tickets"),
+    "Education": ("Online Course", "Bookshop", "Tutoring"),
+    "Salary": ("Employer Payroll",),
+    "Freelance": ("Client Payment", "Freelance Work"),
+}
+
+# Per-transaction amount ranges in minor units, per expense category.
+AMOUNT_RANGES: dict[str, tuple[int, int]] = {
+    "Utilities": (4_500, 16_000),
+    "Groceries": (1_800, 11_500),
+    "Dining": (900, 8_500),
+    "Transport": (1_200, 6_500),
+    "Health": (1_500, 9_000),
+    "Entertainment": (1_200, 7_000),
+    "Shopping": (1_900, 14_000),
+    "Subscriptions": (399, 4_999),
+    "Travel": (9_000, 60_000),
+    "Education": (1_500, 12_000),
+}
+
+# Transactions per month per category (min, max).
+MONTHLY_COUNTS: dict[str, tuple[int, int]] = {
+    "Utilities": (1, 2),
+    "Groceries": (3, 5),
+    "Dining": (2, 4),
+    "Transport": (2, 3),
+    "Health": (0, 1),
+    "Entertainment": (0, 1),
+    "Shopping": (0, 2),
+    "Subscriptions": (1, 2),
+    "Travel": (0, 1),
+    "Education": (0, 1),
+}
+
+GOAL_SPECS: tuple[tuple[str, int, str], ...] = (
+    ("Holiday trip", 450_000, "Flights and hotels"),
+    ("Emergency fund", 1_000_000, "Three to six months of expenses"),
 )
 
-CURRENT_MONTH_INCOME = (
-    ("Salary", 620_000, "Acme Corp payroll", 6),
-    ("Freelance", 85_000, "Design retainer", 2),
-)
-
-# Deterministic monthly history (14 months) for the dashboard cash-flow chart
-# and analytics comparisons. Amounts vary slightly month to month.
-HISTORY_MONTHS = 14
-HISTORY_EXPENSES = (
-    # (category, base minor, variance minor, day)
-    ("Housing", 185_000, 0, 1),
-    ("Utilities", 14_200, 1_800, 12),
-    ("Groceries", 21_000, 3_500, 8),
-    ("Groceries", 6_400, 1_200, 21),
-    ("Dining", 7_300, 2_400, 15),
-    ("Transport", 5_050, 900, 6),
-    ("Subscriptions", 4_899, 0, 3),
-)
+CONTRIBUTION_NOTES = ("Monthly transfer", "Payday saving", "Transfer")
 
 
 async def seed_demo_if_needed(settings: Settings) -> None:
@@ -79,6 +114,7 @@ async def seed_demo_if_needed(settings: Settings) -> None:
 
 
 async def _seed(session: AsyncSession, settings: Settings) -> None:
+    rng = random.Random(GENERATOR_SEED)
     user = User(
         email=settings.demo_email.lower(),
         password_hash=hash_password(settings.demo_password),
@@ -112,47 +148,125 @@ async def _seed(session: AsyncSession, settings: Settings) -> None:
     categories = {category.name: category for category in categories_result.scalars()}
 
     today = date.today()
-    checking = accounts[0]
+    rows, current_spend = _generate_transactions(rng, user, accounts, categories, today)
+    session.add_all(rows)
+    await session.flush()
 
-    transaction_rows: list[Transaction] = []
-    for index, (category_name, amount, description, days_ago) in enumerate(
-        CURRENT_MONTH_TRANSACTIONS
-    ):
-        category = categories[category_name]
-        account = accounts[1 + index % 2] if index % 5 == 0 else checking
-        transaction_rows.append(
+    await _seed_import_batch(rng, session, user, accounts[0], categories, today)
+    _seed_budgets(session, user, categories, today, current_spend)
+    await _seed_goals(rng, session, user, today)
+
+
+def _generate_transactions(
+    rng: random.Random,
+    user: User,
+    accounts: list[Account],
+    categories: dict[str, Category],
+    today: date,
+) -> tuple[list[Transaction], dict[str, int]]:
+    checking, savings, wallet = accounts[0], accounts[1], accounts[2]
+    rows: list[Transaction] = []
+    current_spend: dict[str, int] = {}
+
+    def add(
+        category_name: str,
+        kind: TransactionKind,
+        amount: int,
+        tx_date: date,
+        account: Account,
+    ) -> None:
+        rows.append(
             Transaction(
                 user_id=user.id,
                 account_id=account.id,
-                category_id=category.id,
-                kind=TransactionKind.EXPENSE,
+                category_id=categories[category_name].id,
+                kind=kind,
                 amount_minor=amount,
-                transaction_date=today - timedelta(days=days_ago),
-                description=description,
+                transaction_date=tx_date,
+                description=rng.choice(MERCHANTS[category_name]),
             )
         )
 
-    for category_name, amount, description, days_ago in CURRENT_MONTH_INCOME:
-        category = categories[category_name]
-        transaction_rows.append(
-            Transaction(
-                user_id=user.id,
-                account_id=checking.id,
-                category_id=category.id,
-                kind=TransactionKind.INCOME,
-                amount_minor=amount,
-                transaction_date=today - timedelta(days=days_ago),
-                description=description,
-            )
-        )
-    session.add_all(transaction_rows)
-    await session.flush()
+    for offset in range(HISTORY_MONTHS - 1, -1, -1):
+        month = add_months(today.replace(day=1), -offset)
+        is_current = offset == 0
+        last_day = calendar.monthrange(month.year, month.month)[1]
+        max_day = today.day if is_current else last_day
 
-    _seed_history(session, user, accounts, categories, today)
-    await _seed_import_batch(session, user, checking, categories, today)
+        def random_day(low: int = 1, _month: date = month, _max_day: int = max_day) -> date:
+            return _month.replace(day=rng.randint(low, _max_day))
+
+        # Income: salary early in the month, freelance most months.
+        add(
+            "Salary",
+            TransactionKind.INCOME,
+            rng.randint(580_000, 650_000),
+            random_day(1) if max_day < 5 else month.replace(day=rng.randint(1, 5)),
+            checking,
+        )
+        if rng.random() < 0.65 and max_day >= 10:
+            low = 10
+            add(
+                "Freelance",
+                TransactionKind.INCOME,
+                rng.randint(40_000, 120_000),
+                month.replace(day=rng.randint(low, max_day)),
+                checking,
+            )
+
+        # Rent on the first, when the month has begun.
+        add(
+            "Housing",
+            TransactionKind.EXPENSE,
+            rng.randint(175_000, 195_000),
+            month.replace(day=1),
+            checking,
+        )
+        if is_current:
+            current_spend["Housing"] = rows[-1].amount_minor
+
+        for category_name, (low_count, high_count) in MONTHLY_COUNTS.items():
+            for _ in range(rng.randint(low_count, high_count)):
+                lo, hi = AMOUNT_RANGES[category_name]
+                amount = rng.randint(lo, hi)
+                roll = rng.random()
+                if category_name in ("Dining", "Groceries", "Transport") and roll < 0.15:
+                    account = wallet
+                elif roll < 0.2:
+                    account = savings
+                else:
+                    account = checking
+                add(category_name, TransactionKind.EXPENSE, amount, random_day(), account)
+                if is_current:
+                    current_spend[category_name] = current_spend.get(category_name, 0) + amount
+
+    return rows, current_spend
+
+
+def _seed_budgets(
+    session: AsyncSession,
+    user: User,
+    categories: dict[str, Category],
+    today: date,
+    current_spend: dict[str, int],
+) -> None:
+    """Budgets derived from generated spend: Dining deliberately over its limit."""
+    limits: dict[str, int] = {}
+    dining = current_spend.get("Dining", 0)
+    if dining > 0:
+        limit = (dining // 10_000) * 10_000
+        if limit >= dining:
+            limit -= 10_000
+        limits["Dining"] = max(10_000, limit)
+    groceries = current_spend.get("Groceries", 0)
+    if groceries > 0:
+        limits["Groceries"] = max(10_000, math.ceil(groceries * 1.4 / 10_000) * 10_000)
+    transport = current_spend.get("Transport", 0)
+    if transport > 0:
+        limits["Transport"] = max(10_000, math.ceil(transport * 1.5 / 10_000) * 10_000)
 
     period_start = today.replace(day=1)
-    for category_name, limit in (("Groceries", 90_000), ("Dining", 50_000), ("Transport", 30_000)):
+    for category_name, limit in limits.items():
         session.add(
             Budget(
                 user_id=user.id,
@@ -162,118 +276,45 @@ async def _seed(session: AsyncSession, settings: Settings) -> None:
             )
         )
 
-    japan = SavingsGoal(
-        user_id=user.id,
-        name="Japan trip",
-        target_minor=450_000,
-        note="Flights and ten days",
-        deadline=today + timedelta(days=240),
-        cadence=GoalCadence.MONTHLY,
-        status=GoalStatus.ACTIVE,
-    )
-    emergency = SavingsGoal(
-        user_id=user.id,
-        name="Emergency fund",
-        target_minor=1_000_000,
-        deadline=today + timedelta(days=365),
-        cadence=GoalCadence.MONTHLY,
-        status=GoalStatus.ACTIVE,
-    )
-    session.add_all([japan, emergency])
+
+async def _seed_goals(rng: random.Random, session: AsyncSession, user: User, today: date) -> None:
+    goals: list[SavingsGoal] = []
+    for name, target, note in GOAL_SPECS:
+        goal = SavingsGoal(
+            user_id=user.id,
+            name=name,
+            target_minor=target,
+            note=note,
+            deadline=today + timedelta(days=rng.randint(180, 420)),
+            cadence=GoalCadence.MONTHLY,
+            status=GoalStatus.ACTIVE,
+        )
+        session.add(goal)
+        goals.append(goal)
     await session.flush()
 
-    session.add_all(
-        [
-            GoalContribution(
-                goal_id=japan.id,
-                user_id=user.id,
-                amount_minor=50_000,
-                contributed_on=today - timedelta(days=40),
-                note="First transfer",
-            ),
-            GoalContribution(
-                goal_id=japan.id,
-                user_id=user.id,
-                amount_minor=78_000,
-                contributed_on=today - timedelta(days=10),
-            ),
-            GoalContribution(
-                goal_id=emergency.id,
-                user_id=user.id,
-                amount_minor=200_000,
-                contributed_on=today - timedelta(days=25),
-            ),
-        ]
-    )
-
-
-def _clamp_day(month_start: date, day: int) -> date:
-    last = calendar.monthrange(month_start.year, month_start.month)[1]
-    return month_start.replace(day=min(day, last))
-
-
-def _seed_history(
-    session: AsyncSession,
-    user: User,
-    accounts: list[Account],
-    categories: dict[str, Category],
-    today: date,
-) -> None:
-    checking = accounts[0]
-    descriptions = {
-        "Housing": "Maple Street rent",
-        "Utilities": "Utility bill",
-        "Groceries": "Weekly shop",
-        "Dining": "Dinner out",
-        "Transport": "Transit pass",
-        "Subscriptions": "Streaming bundle",
-    }
-    rows: list[Transaction] = []
-    for offset in range(1, HISTORY_MONTHS):
-        month = add_months(today.replace(day=1), -offset)
-        rows.append(
-            Transaction(
-                user_id=user.id,
-                account_id=checking.id,
-                category_id=categories["Salary"].id,
-                kind=TransactionKind.INCOME,
-                amount_minor=620_000,
-                transaction_date=_clamp_day(month, 5),
-                description="Acme Corp payroll",
-            )
-        )
-        if offset % 3 != 0:
-            rows.append(
-                Transaction(
+    contributions: list[GoalContribution] = []
+    for goal in goals:
+        total = 0
+        for _ in range(rng.randint(1, 3)):
+            amount = rng.randint(20_000, 80_000)
+            if total + amount >= goal.target_minor:
+                break
+            total += amount
+            contributions.append(
+                GoalContribution(
+                    goal_id=goal.id,
                     user_id=user.id,
-                    account_id=checking.id,
-                    category_id=categories["Freelance"].id,
-                    kind=TransactionKind.INCOME,
-                    amount_minor=85_000,
-                    transaction_date=_clamp_day(month, 18),
-                    description="Design retainer",
-                )
-            )
-        for index, (category_name, base, variance, day) in enumerate(HISTORY_EXPENSES):
-            amount = base
-            if variance:
-                wobble = ((offset * 37 + index * 101) % (2 * variance + 1)) - variance
-                amount = base + wobble
-            rows.append(
-                Transaction(
-                    user_id=user.id,
-                    account_id=checking.id,
-                    category_id=categories[category_name].id,
-                    kind=TransactionKind.EXPENSE,
                     amount_minor=amount,
-                    transaction_date=_clamp_day(month, day),
-                    description=descriptions[category_name],
+                    contributed_on=today - timedelta(days=rng.randint(5, 60)),
+                    note=rng.choice(CONTRIBUTION_NOTES),
                 )
             )
-    session.add_all(rows)
+    session.add_all(contributions)
 
 
 async def _seed_import_batch(
+    rng: random.Random,
     session: AsyncSession,
     user: User,
     checking: Account,
@@ -281,19 +322,23 @@ async def _seed_import_batch(
     today: date,
 ) -> None:
     previous_month = add_months(today.replace(day=1), -1)
-    samples = (
-        ("FUEL STATION 442", 4_520, "Transport", 20),
-        ("GROCERY STORE #123", 6_110, "Groceries", 14),
-        ("ONLINE MARKETPLACE", 3_399, "Shopping", 9),
-    )
+    last_day = calendar.monthrange(previous_month.year, previous_month.month)[1]
+    samples: list[tuple[str, int, str, int]] = []
+    for category_name in ("Transport", "Groceries", "Shopping"):
+        lo, hi = AMOUNT_RANGES[category_name]
+        description = rng.choice(MERCHANTS[category_name]).upper()
+        if category_name in ("Transport", "Groceries"):
+            description = f"{description} {rng.randint(100, 999)}"
+        samples.append((description, rng.randint(lo, hi), category_name, rng.randint(1, last_day)))
+
     content = "Date,Description,Amount\n" + "\n".join(
-        f"{_clamp_day(previous_month, day).isoformat()},{desc},-{amount / 100:.2f}"
+        f"{previous_month.replace(day=day).isoformat()},{desc},-{amount / 100:.2f}"
         for desc, amount, _cat, day in samples
     )
     committed_at = datetime(
         previous_month.year,
         previous_month.month,
-        calendar.monthrange(previous_month.year, previous_month.month)[1],
+        last_day,
         12,
         0,
         tzinfo=UTC,
@@ -332,7 +377,7 @@ async def _seed_import_batch(
 
     import_rows: list[ImportRow] = []
     for number, (description, amount, category_name, day) in enumerate(samples, start=1):
-        tx_date = _clamp_day(previous_month, day)
+        tx_date = previous_month.replace(day=day)
         fingerprint = fingerprint_for(checking.id, tx_date, amount, description)
         transaction = Transaction(
             user_id=user.id,
