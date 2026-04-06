@@ -244,7 +244,7 @@
       </div>
     </section>
 
-    <section class="mt-4 grid gap-4 lg:grid-cols-[1.55fr_1fr]">
+    <section class="mt-4 grid items-start gap-4 lg:grid-cols-[1.55fr_1fr]">
       <div class="card p-5 sm:p-6">
         <div class="flex flex-wrap items-end justify-between gap-2">
           <div>
@@ -285,7 +285,9 @@
             <a routerLink="/transactions" class="btn-secondary mt-4">Add an expense</a>
           </div>
         } @else {
-          <ul class="mt-4 divide-y divide-line">
+          <ul
+            class="mt-4 max-h-[27.5rem] divide-y divide-line overflow-y-auto pr-1 [scrollbar-width:thin]"
+          >
             @for (category of dashboard.by_category; track category.category_id) {
               <li class="py-3">
                 <div class="flex items-center justify-between gap-3">
