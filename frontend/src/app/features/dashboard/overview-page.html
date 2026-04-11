@@ -285,38 +285,51 @@
             <a routerLink="/transactions" class="btn-secondary mt-4">Add an expense</a>
           </div>
         } @else {
+          <div class="relative mx-auto mt-2 h-56 max-w-xs">
+            <canvas
+              baseChart
+              type="doughnut"
+              [data]="doughnutData()"
+              [options]="doughnutOptions()"
+              aria-label="Share of spending by category"
+              role="img"
+            ></canvas>
+            <div class="pointer-events-none absolute inset-0 grid place-items-center">
+              <div class="text-center">
+                <p class="text-xl font-semibold tracking-tight tabular-nums">
+                  {{ formatMoney(dashboard.kpis.expense_minor, dashboard.currency) }}
+                </p>
+                <p class="text-[11px] font-medium uppercase tracking-wide text-ink-muted">
+                  total spent
+                </p>
+              </div>
+            </div>
+          </div>
+
           <ul
-            class="mt-4 max-h-[27.5rem] divide-y divide-line overflow-y-auto pr-1 [scrollbar-width:thin]"
+            class="mt-3 max-h-[10.75rem] divide-y divide-line overflow-y-auto pr-1 [scrollbar-width:thin]"
+            aria-label="Category spending amounts"
           >
             @for (category of dashboard.by_category; track category.category_id) {
-              <li class="py-3">
-                <div class="flex items-center justify-between gap-3">
-                  <div class="flex min-w-0 items-center gap-2">
-                    <span
-                      class="size-2.5 shrink-0 rounded-full"
-                      [style.background]="category.color ?? '#64748B'"
-                      aria-hidden="true"
-                    ></span>
-                    <span class="truncate text-sm font-medium">{{ category.name }}</span>
-                    @if (category.is_archived) {
-                      <span class="badge bg-surface-muted text-ink-muted">Archived</span>
-                    }
-                  </div>
-                  <div class="shrink-0 text-right">
-                    <p class="text-sm font-semibold tabular-nums">
-                      {{ formatMoney(category.spent_minor, dashboard.currency) }}
-                    </p>
-                    <p class="text-xs text-ink-muted">
-                      {{ formatPercent(category.share) }} · {{ category.transaction_count }} entries
-                    </p>
-                  </div>
-                </div>
-                <div class="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-muted">
-                  <div
-                    class="h-full rounded-full"
-                    [style.width]="categoryWidth(category.share)"
+              <li class="flex items-center justify-between gap-3 py-2">
+                <div class="flex min-w-0 items-center gap-2">
+                  <span
+                    class="size-2.5 shrink-0 rounded-full"
                     [style.background]="category.color ?? '#64748B'"
-                  ></div>
+                    aria-hidden="true"
+                  ></span>
+                  <span class="truncate text-sm font-medium">{{ category.name }}</span>
+                  @if (category.is_archived) {
+                    <span class="badge bg-surface-muted text-ink-muted">Archived</span>
+                  }
+                </div>
+                <div class="shrink-0 text-right">
+                  <p class="text-sm font-semibold tabular-nums">
+                    {{ formatMoney(category.spent_minor, dashboard.currency) }}
+                  </p>
+                  <p class="text-xs text-ink-muted tabular-nums">
+                    {{ formatPercent(category.share) }} · {{ category.transaction_count }} entries
+                  </p>
                 </div>
               </li>
             }

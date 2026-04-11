@@ -135,6 +135,60 @@ export class OverviewPage {
     };
   });
 
+  protected readonly doughnutData = computed<ChartData<'doughnut'>>(() => {
+    const categories = this.data()?.by_category ?? [];
+    const scale = 10 ** currencyFractionDigits(this.currency());
+    const fallbackPalette = [
+      '#4F46E5',
+      '#0E9384',
+      '#D97706',
+      '#BE123C',
+      '#0369A1',
+      '#7C3AED',
+      '#DB2777',
+      '#65A30D',
+      '#0891B2',
+      '#EA580C',
+      '#4338CA',
+      '#64748B',
+    ];
+    return {
+      labels: categories.map((category) => category.name),
+      datasets: [
+        {
+          label: 'Spent',
+          data: categories.map((category) => category.spent_minor / scale),
+          backgroundColor: categories.map(
+            (category, index) => category.color ?? fallbackPalette[index % fallbackPalette.length],
+          ),
+          borderColor: this.cssColor('--surface', '#ffffff'),
+          borderWidth: 2,
+          hoverOffset: 6,
+        },
+      ],
+    };
+  });
+
+  protected readonly doughnutOptions = computed<ChartConfiguration<'doughnut'>['options']>(() => {
+    this.theme.isDark();
+    const currency = this.currency();
+    const scale = 10 ** currencyFractionDigits(currency);
+    return {
+      responsive: true,
+      maintainAspectRatio: false,
+      cutout: '68%',
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: (context) =>
+              `${context.label}: ${formatMoney(Math.round(Number(context.raw) * scale), currency)}`,
+          },
+        },
+      },
+    };
+  });
+
   protected readonly formatMoney = formatMoney;
   protected readonly formatMoneyCompact = formatMoneyCompact;
   protected readonly formatPercent = formatPercent;
@@ -188,10 +242,6 @@ export class OverviewPage {
     }
     const good = invert ? value < 0 : value > 0;
     return good ? 'text-positive' : 'text-negative';
-  }
-
-  protected categoryWidth(share: number): string {
-    return `${Math.max(share * 100, 1.5)}%`;
   }
 
   private cssColor(variable: string, fallback: string): string {
