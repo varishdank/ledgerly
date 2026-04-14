@@ -306,12 +306,9 @@
             </div>
           </div>
 
-          <ul
-            class="mt-3 max-h-[10.75rem] divide-y divide-line overflow-y-auto pr-1 [scrollbar-width:thin]"
-            aria-label="Category spending amounts"
-          >
+          <ul class="mt-3 divide-y divide-line" aria-label="Category spending amounts">
             @for (category of dashboard.by_category; track category.category_id) {
-              <li class="flex items-center justify-between gap-3 py-2">
+              <li class="flex items-center justify-between gap-3 py-3">
                 <div class="flex min-w-0 items-center gap-2">
                   <span
                     class="size-2.5 shrink-0 rounded-full"

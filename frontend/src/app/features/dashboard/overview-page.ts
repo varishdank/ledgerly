@@ -152,18 +152,35 @@ export class OverviewPage {
       '#4338CA',
       '#64748B',
     ];
+    const toRgba = (hex: string, alpha: number): string => {
+      const normalized = hex.replace('#', '');
+      const expanded =
+        normalized.length === 3
+          ? normalized
+              .split('')
+              .map((char) => char + char)
+              .join('')
+          : normalized;
+      const value = Number.parseInt(expanded, 16);
+      const red = (value >> 16) & 255;
+      const green = (value >> 8) & 255;
+      const blue = value & 255;
+      return `rgba(${red}, ${green}, ${blue}, ${alpha})`;
+    };
+    const solidColors = categories.map(
+      (category, index) => category.color ?? fallbackPalette[index % fallbackPalette.length],
+    );
     return {
       labels: categories.map((category) => category.name),
       datasets: [
         {
           label: 'Spent',
           data: categories.map((category) => category.spent_minor / scale),
-          backgroundColor: categories.map(
-            (category, index) => category.color ?? fallbackPalette[index % fallbackPalette.length],
-          ),
+          backgroundColor: solidColors.map((color) => toRgba(color, 0.82)),
+          hoverBackgroundColor: solidColors,
           borderColor: this.cssColor('--surface', '#ffffff'),
           borderWidth: 2,
-          hoverOffset: 6,
+          hoverOffset: 8,
         },
       ],
     };
