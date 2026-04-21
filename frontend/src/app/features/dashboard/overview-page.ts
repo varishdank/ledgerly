@@ -212,7 +212,7 @@ export class OverviewPage {
   protected readonly formatDelta = formatDelta;
 
   protected readonly formatPoints = (value: number | null): string =>
-    value === null ? 'No prior data' : `${value > 0 ? '+' : ''}${(value * 100).toFixed(1)} pp`;
+    value === null ? 'No prior data' : `${value > 0 ? '+' : ''}${(value * 100).toFixed(1)} pts`;
 
   constructor() {
     void this.load();
