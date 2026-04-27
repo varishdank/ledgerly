@@ -17,7 +17,7 @@ import {
   formatShortMonth,
   shiftMonth,
 } from '../../core/money';
-import { DashboardResponse, Goal } from '../../core/models';
+import { Account, DashboardResponse, Goal } from '../../core/models';
 import { ThemeService } from '../../core/theme.service';
 
 Chart.register(...registerables);
@@ -36,6 +36,7 @@ export class OverviewPage {
   protected readonly month = signal(currentMonthKeyIn(this.auth.user()?.timezone));
   protected readonly data = signal<DashboardResponse | null>(null);
   protected readonly dueGoals = signal<Goal[]>([]);
+  protected readonly accounts = signal<Account[]>([]);
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
 
@@ -234,7 +235,71 @@ export class OverviewPage {
     } catch {
       this.dueGoals.set([]);
     }
+    try {
+      this.accounts.set(await firstValueFrom(this.api.accounts(false)));
+    } catch {
+      this.accounts.set([]);
+    }
   }
+
+  protected readonly totalBalance = computed(() =>
+    this.accounts().reduce((sum, account) => sum + account.balance_minor, 0),
+  );
+
+  protected readonly cashflowStats = computed(() => {
+    const points = this.data()?.cashflow ?? [];
+    if (points.length === 0) {
+      return null;
+    }
+    const avg = (pick: (point: (typeof points)[number]) => number) =>
+      Math.round(points.reduce((sum, point) => sum + pick(point), 0) / points.length);
+    const best = points.reduce((a, b) => (b.net_minor > a.net_minor ? b : a), points[0]);
+    return {
+      avgIncome: avg((point) => point.income_minor),
+      avgExpense: avg((point) => point.expense_minor),
+      bestMonth: best.month,
+      bestNet: best.net_minor,
+    };
+  });
+
+  // Insights are derived from the 12-month cashflow series already on the
+  // page. Each one is guarded so sparse histories get fewer (or no)
+  // insights instead of confident nonsense about £0 months.
+  protected readonly insights = computed<string[]>(() => {
+    const points = this.data()?.cashflow ?? [];
+    const currency = this.currency();
+    const result: string[] = [];
+    if (points.length >= 2) {
+      const biggest = points.reduce(
+        (a, b) => (b.expense_minor > a.expense_minor ? b : a),
+        points[0],
+      );
+      result.push(
+        `Your biggest spending month was ${formatMonth(biggest.month)} at ${formatMoney(biggest.expense_minor, currency)}.`,
+      );
+    }
+    if (points.length >= 6) {
+      const recent3 = points.slice(-3);
+      const prior3 = points.slice(-6, -3);
+      const avg = (rows: typeof points, pick: 'income_minor' | 'expense_minor') =>
+        rows.reduce((sum, point) => sum + point[pick], 0) / rows.length;
+      const recentAvg = avg(recent3, 'expense_minor');
+      const priorAvg = avg(prior3, 'expense_minor');
+      if (priorAvg > 0) {
+        const pct = ((recentAvg - priorAvg) / priorAvg) * 100;
+        result.push(
+          `Spending averaged ${formatMoney(Math.round(recentAvg), currency)} over the last 3 months, ${pct >= 0 ? 'up' : 'down'} ${Math.abs(pct).toFixed(1)}% on the previous 3.`,
+        );
+      }
+    }
+    if (points.length > 0) {
+      const positive = points.filter((point) => point.net_minor > 0).length;
+      result.push(`Income beat spending in ${positive} of the last ${points.length} months.`);
+    }
+    return result;
+  });
+
+  protected readonly formatMonth = formatMonth;
 
   protected cadenceUnit(cadence: Goal['cadence']): string {
     return cadence === 'weekly' ? 'week' : 'month';
