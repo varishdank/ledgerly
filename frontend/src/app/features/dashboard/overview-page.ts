@@ -248,7 +248,8 @@ export class OverviewPage {
 
   protected readonly cashflowStats = computed(() => {
     const points = this.data()?.cashflow ?? [];
-    if (points.length === 0) {
+    const hasActivity = points.some((point) => point.income_minor + point.expense_minor > 0);
+    if (points.length === 0 || !hasActivity) {
       return null;
     }
     const avg = (pick: (point: (typeof points)[number]) => number) =>
@@ -269,14 +270,22 @@ export class OverviewPage {
     const points = this.data()?.cashflow ?? [];
     const currency = this.currency();
     const result: string[] = [];
+    const activeMonths = points.filter(
+      (point) => point.income_minor + point.expense_minor > 0,
+    ).length;
+    if (activeMonths === 0) {
+      return result;
+    }
     if (points.length >= 2) {
       const biggest = points.reduce(
         (a, b) => (b.expense_minor > a.expense_minor ? b : a),
         points[0],
       );
-      result.push(
-        `Your biggest spending month was ${formatMonth(biggest.month)} at ${formatMoney(biggest.expense_minor, currency)}.`,
-      );
+      if (biggest.expense_minor > 0) {
+        result.push(
+          `Your biggest spending month was ${formatMonth(biggest.month)} at ${formatMoney(biggest.expense_minor, currency)}.`,
+        );
+      }
     }
     if (points.length >= 6) {
       const recent3 = points.slice(-3);
@@ -285,14 +294,18 @@ export class OverviewPage {
         rows.reduce((sum, point) => sum + point[pick], 0) / rows.length;
       const recentAvg = avg(recent3, 'expense_minor');
       const priorAvg = avg(prior3, 'expense_minor');
-      if (priorAvg > 0) {
+      if (recentAvg > 0 && priorAvg > 0) {
         const pct = ((recentAvg - priorAvg) / priorAvg) * 100;
+        const comparison =
+          Math.abs(pct) < 0.05
+            ? 'in line with the 3 months before'
+            : `${Math.abs(pct).toFixed(1)}% ${pct >= 0 ? 'more' : 'less'} than the 3 months before`;
         result.push(
-          `Spending averaged ${formatMoney(Math.round(recentAvg), currency)} over the last 3 months, ${pct >= 0 ? 'up' : 'down'} ${Math.abs(pct).toFixed(1)}% on the previous 3.`,
+          `Spending averaged ${formatMoney(Math.round(recentAvg), currency)}/month over the last 3 months — ${comparison}.`,
         );
       }
     }
-    if (points.length > 0) {
+    if (activeMonths >= 2) {
       const positive = points.filter((point) => point.net_minor > 0).length;
       result.push(`Income beat spending in ${positive} of the last ${points.length} months.`);
     }

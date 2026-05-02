@@ -55,6 +55,14 @@ test('expired session redirects to login with a friendly message', async ({ page
   await expect(page.getByText('Your session expired. Please sign in again.')).toBeVisible();
 });
 
+test('brand-new user dashboard hides insights and averages panels', async ({ page, request }) => {
+  await registerAndLogin(page, request);
+
+  await expect(page.getByText('Your ledger is a blank canvas')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Insights' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Last 12 months at a glance' })).toHaveCount(0);
+});
+
 test('deleting a transaction removes it and Undo restores it', async ({ page, request }) => {
   const user = await registerAndLogin(page, request);
   const account = await createAccount(request, user);
