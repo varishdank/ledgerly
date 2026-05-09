@@ -34,6 +34,8 @@ export class OverviewPage {
   private readonly theme = inject(ThemeService);
 
   protected readonly month = signal(currentMonthKeyIn(this.auth.user()?.timezone));
+  protected readonly currentMonth = currentMonthKeyIn(this.auth.user()?.timezone);
+  protected readonly isAtCurrentMonth = computed(() => this.month() >= this.currentMonth);
   protected readonly data = signal<DashboardResponse | null>(null);
   protected readonly dueGoals = signal<Goal[]>([]);
   protected readonly accounts = signal<Account[]>([]);
@@ -298,8 +300,8 @@ export class OverviewPage {
         const pct = ((recentAvg - priorAvg) / priorAvg) * 100;
         const comparison =
           Math.abs(pct) < 0.05
-            ? 'in line with the 3 months before'
-            : `${Math.abs(pct).toFixed(1)}% ${pct >= 0 ? 'more' : 'less'} than the 3 months before`;
+            ? 'in line with prior'
+            : `${Math.abs(pct).toFixed(1)}% ${pct >= 0 ? 'more' : 'less'} than prior`;
         result.push(
           `Spending averaged ${formatMoney(Math.round(recentAvg), currency)}/month over the last 3 months — ${comparison}.`,
         );
@@ -322,11 +324,14 @@ export class OverviewPage {
     if (!value) {
       return;
     }
-    this.month.set(value);
+    this.month.set(value > this.currentMonth ? this.currentMonth : value);
     void this.load();
   }
 
   protected shiftMonth(delta: number): void {
+    if (delta > 0 && this.isAtCurrentMonth()) {
+      return;
+    }
     this.month.set(shiftMonth(this.month(), delta));
     void this.load();
   }

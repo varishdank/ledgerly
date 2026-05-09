@@ -31,6 +31,7 @@
           type="month"
           class="h-9 w-[9.5rem] border-x border-line bg-transparent px-2 text-center text-sm font-medium text-ink focus:outline-none"
           [value]="month()"
+          [attr.max]="currentMonth"
           (change)="changeMonth($any($event.target).value)"
           aria-label="Dashboard month"
         />
@@ -38,6 +39,7 @@
           type="button"
           class="btn-ghost h-9 rounded-l-none px-2.5"
           aria-label="Next month"
+          [disabled]="isAtCurrentMonth()"
           (click)="shiftMonth(1)"
         >
           <svg

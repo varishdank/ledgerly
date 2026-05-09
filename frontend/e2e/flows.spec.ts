@@ -10,6 +10,7 @@ test('demo login works and dark mode toggle persists', async ({ page }) => {
   await expect(
     page.getByRole('heading', { name: /Good (morning|afternoon|evening)/ }),
   ).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Next month' })).toBeDisabled();
 
   await page.getByRole('button', { name: 'Dark mode' }).click();
   await expect

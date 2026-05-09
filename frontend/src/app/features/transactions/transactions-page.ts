@@ -58,6 +58,8 @@ export class TransactionsPage {
   private readonly fb = inject(FormBuilder);
 
   protected readonly month = signal(currentMonthKeyIn(this.auth.user()?.timezone));
+  protected readonly currentMonth = currentMonthKeyIn(this.auth.user()?.timezone);
+  protected readonly isAtCurrentMonth = computed(() => this.month() >= this.currentMonth);
   protected readonly kindFilter = signal<CategoryKind | ''>('');
   protected readonly accountFilter = signal('');
   protected readonly categoryFilter = signal('');
@@ -239,6 +241,9 @@ export class TransactionsPage {
   }
 
   protected shiftMonth(delta: number): void {
+    if (delta > 0 && this.isAtCurrentMonth()) {
+      return;
+    }
     this.month.set(shiftMonth(this.month(), delta));
     this.page.set(1);
     void this.load();
@@ -248,7 +253,7 @@ export class TransactionsPage {
     if (!value) {
       return;
     }
-    this.month.set(value);
+    this.month.set(value > this.currentMonth ? this.currentMonth : value);
     this.page.set(1);
     void this.load();
   }
