@@ -36,6 +36,7 @@ class Account(Base):
             ["user_id", "currency"],
             ["users.id", "users.base_currency"],
             name="accounts_currency_fk",
+            ondelete="CASCADE",
         ),
         UniqueConstraint("id", "user_id", name="accounts_id_user_key"),
         CheckConstraint("char_length(btrim(name)) BETWEEN 1 AND 80", name="name_length"),
