@@ -516,5 +516,27 @@ export class TransactionsPage {
     }
   }
 
+  /** `N` opens the quick-add form; `/` focuses search. Ignored while typing or in a dialog. */
+  @HostListener('document:keydown', ['$event'])
+  protected onShortcut(event: KeyboardEvent): void {
+    if (this.formOpen() || event.metaKey || event.ctrlKey || event.altKey) {
+      return;
+    }
+    const target = event.target as HTMLElement | null;
+    const tag = target?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) {
+      return;
+    }
+    if (event.key === 'n' || event.key === 'N') {
+      if (this.hasAccounts()) {
+        event.preventDefault();
+        this.openCreate();
+      }
+    } else if (event.key === '/') {
+      event.preventDefault();
+      document.getElementById('transaction-search')?.focus();
+    }
+  }
+
   protected readonly isReady = () => this.filtersLoaded;
 }

@@ -83,6 +83,13 @@ export class AccountsPage {
     return ACCOUNT_TYPES.find((entry) => entry.value === type)?.label ?? type;
   }
 
+  protected balanceLabel(account: Account): string {
+    if (account.type === 'credit_card' && account.balance_minor < 0) {
+      return `Owed ${formatMoney(-account.balance_minor, account.currency)}`;
+    }
+    return formatMoney(account.balance_minor, account.currency);
+  }
+
   protected typeHint(type: AccountType): string {
     return ACCOUNT_TYPES.find((entry) => entry.value === type)?.hint ?? '';
   }

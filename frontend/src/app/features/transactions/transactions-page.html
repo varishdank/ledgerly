@@ -28,7 +28,13 @@
         </svg>
         {{ exporting() ? 'Exporting…' : 'Export CSV' }}
       </button>
-      <button type="button" class="btn-primary" (click)="openCreate()" [disabled]="!hasAccounts()">
+      <button
+        type="button"
+        class="btn-primary"
+        (click)="openCreate()"
+        [disabled]="!hasAccounts()"
+        aria-keyshortcuts="n"
+      >
         <svg
           class="size-4"
           viewBox="0 0 20 20"
@@ -157,12 +163,14 @@
             <path d="M13 13l4 4" stroke-linecap="round" />
           </svg>
           <input
+            id="transaction-search"
             type="search"
             class="field pl-9"
             placeholder="Search descriptions"
             [value]="search()"
             (input)="onSearch($event)"
             aria-label="Search transactions"
+            aria-keyshortcuts="/"
           />
         </div>
         @if (hasActiveFilters()) {

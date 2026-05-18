@@ -187,7 +187,7 @@
             </div>
           </div>
           <p class="mt-5 text-2xl font-semibold tracking-tight tabular-nums">
-            {{ formatMoney(account.balance_minor, account.currency) }}
+            {{ balanceLabel(account) }}
           </p>
           <p class="mt-1 text-xs text-ink-muted">
             Opening {{ formatMoney(account.opening_balance_minor, account.currency) }}
@@ -235,7 +235,7 @@
                   <p class="truncate text-sm font-medium">{{ account.name }}</p>
                   <p class="text-xs text-ink-muted">
                     {{ typeLabel(account.type) }} ·
-                    {{ formatMoney(account.balance_minor, account.currency) }}
+                    {{ balanceLabel(account) }}
                   </p>
                 </div>
               </div>

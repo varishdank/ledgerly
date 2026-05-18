@@ -64,6 +64,34 @@ test('brand-new user dashboard hides insights and averages panels', async ({ pag
   await expect(page.getByRole('heading', { name: 'Last 12 months at a glance' })).toHaveCount(0);
 });
 
+test('credit card balance is labelled Owed', async ({ page }) => {
+  await page.goto('/login');
+  await page.getByRole('button', { name: 'Use the demo account' }).click();
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.waitForURL((url) => !url.pathname.includes('/login'));
+
+  await page.goto('/accounts');
+  await expect(page.getByText(/Owed £/)).toBeVisible();
+});
+
+test('keyboard shortcuts: N opens quick-add, / focuses search', async ({ page, request }) => {
+  const user = await registerAndLogin(page, request);
+  const account = await createAccount(request, user);
+  expect(account.id).toBeTruthy();
+
+  await page.goto('/transactions');
+  await expect(page.locator('#transaction-search')).toBeVisible();
+  await page.keyboard.press('/');
+  await expect(page.locator('#transaction-search')).toBeFocused();
+
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.keyboard.press('n');
+  await expect(page.getByRole('dialog', { name: /New transaction/ })).toBeVisible();
+
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: /New transaction/ })).toHaveCount(0);
+});
+
 test('deleting a transaction removes it and Undo restores it', async ({ page, request }) => {
   const user = await registerAndLogin(page, request);
   const account = await createAccount(request, user);
