@@ -92,6 +92,25 @@ test('keyboard shortcuts: N opens quick-add, / focuses search', async ({ page, r
   await expect(page.getByRole('dialog', { name: /New transaction/ })).toHaveCount(0);
 });
 
+test('overview Add transaction and N shortcut open quick-add on Transactions', async ({
+  page,
+  request,
+}) => {
+  const user = await registerAndLogin(page, request);
+  await createAccount(request, user);
+
+  await page.keyboard.press('n');
+  await expect(page).toHaveURL(/\/transactions/);
+  await expect(page.getByRole('dialog', { name: /New transaction/ })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: /New transaction/ })).toHaveCount(0);
+
+  await page.goto('/');
+  await page.getByRole('link', { name: /Add transaction/ }).click();
+  await expect(page).toHaveURL(/\/transactions/);
+  await expect(page.getByRole('dialog', { name: /New transaction/ })).toBeVisible();
+});
+
 test('deleting a transaction removes it and Undo restores it', async ({ page, request }) => {
   const user = await registerAndLogin(page, request);
   const account = await createAccount(request, user);

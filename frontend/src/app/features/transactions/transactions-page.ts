@@ -8,7 +8,7 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ApiError } from '../../core/api-error';
 import { AuthStore } from '../../core/auth/auth-store';
@@ -56,6 +56,8 @@ export class TransactionsPage {
   private readonly auth = inject(AuthStore);
   private readonly toast = inject(ToastService);
   private readonly fb = inject(FormBuilder);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
 
   protected readonly month = signal(currentMonthKeyIn(this.auth.user()?.timezone));
   protected readonly currentMonth = currentMonthKeyIn(this.auth.user()?.timezone);
@@ -171,6 +173,16 @@ export class TransactionsPage {
       this.tags.set(tags);
       this.filtersLoaded = true;
       await this.load();
+      if (this.route.snapshot.queryParamMap.get('new') === '1') {
+        void this.router.navigate([], {
+          relativeTo: this.route,
+          queryParams: {},
+          replaceUrl: true,
+        });
+        if (this.hasAccounts()) {
+          this.openCreate();
+        }
+      }
     } catch (error) {
       this.error.set(ApiError.from(error).message);
       this.loading.set(false);

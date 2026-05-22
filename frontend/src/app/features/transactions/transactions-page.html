@@ -34,6 +34,7 @@
         (click)="openCreate()"
         [disabled]="!hasAccounts()"
         aria-keyshortcuts="n"
+        title="Shortcut: N"
       >
         <svg
           class="size-4"
@@ -45,6 +46,10 @@
           <path d="M10 4v12M4 10h12" stroke-linecap="round" />
         </svg>
         New transaction
+        <kbd
+          class="ml-1 rounded border border-white/40 bg-white/10 px-1.5 py-0.5 text-[10px] font-semibold"
+          >N</kbd
+        >
       </button>
     </div>
   </header>
@@ -165,13 +170,17 @@
           <input
             id="transaction-search"
             type="search"
-            class="field pl-9"
+            class="field pl-9 pr-9"
             placeholder="Search descriptions"
             [value]="search()"
             (input)="onSearch($event)"
             aria-label="Search transactions"
             aria-keyshortcuts="/"
           />
+          <kbd
+            class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rounded border border-line bg-surface px-1.5 py-0.5 text-[10px] font-medium text-ink-muted"
+            >/</kbd
+          >
         </div>
         @if (hasActiveFilters()) {
           <button type="button" class="btn-ghost h-10 px-2.5 text-xs" (click)="clearFilters()">

@@ -1,5 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  HostListener,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
 import { Chart, ChartConfiguration, ChartData, registerables } from 'chart.js';
 import { BaseChartDirective } from 'ng2-charts';
 import { firstValueFrom } from 'rxjs';
@@ -32,6 +39,7 @@ export class OverviewPage {
   private readonly auth = inject(AuthStore);
   private readonly api = inject(FinanceApi);
   private readonly theme = inject(ThemeService);
+  private readonly router = inject(Router);
 
   protected readonly month = signal(currentMonthKeyIn(this.auth.user()?.timezone));
   protected readonly currentMonth = currentMonthKeyIn(this.auth.user()?.timezone);
@@ -315,6 +323,23 @@ export class OverviewPage {
   });
 
   protected readonly formatMonth = formatMonth;
+
+  /** `N` jumps to Transactions with the quick-add form already open. */
+  @HostListener('document:keydown', ['$event'])
+  protected onShortcut(event: KeyboardEvent): void {
+    if (event.metaKey || event.ctrlKey || event.altKey) {
+      return;
+    }
+    const target = event.target as HTMLElement | null;
+    const tag = target?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) {
+      return;
+    }
+    if (event.key === 'n' || event.key === 'N') {
+      event.preventDefault();
+      void this.router.navigate(['/transactions'], { queryParams: { new: '1' } });
+    }
+  }
 
   protected cadenceUnit(cadence: Goal['cadence']): string {
     return cadence === 'weekly' ? 'week' : 'month';

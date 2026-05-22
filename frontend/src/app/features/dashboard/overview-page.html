@@ -53,7 +53,18 @@
           </svg>
         </button>
       </div>
-      <a routerLink="/transactions" class="btn-primary">Add transaction</a>
+      <a
+        routerLink="/transactions"
+        [queryParams]="{ new: '1' }"
+        class="btn-primary"
+        aria-keyshortcuts="n"
+        title="Shortcut: N"
+        >Add transaction
+        <kbd
+          class="ml-1 rounded border border-white/40 bg-white/10 px-1.5 py-0.5 text-[10px] font-semibold"
+          >N</kbd
+        ></a
+      >
     </div>
   </header>
 
