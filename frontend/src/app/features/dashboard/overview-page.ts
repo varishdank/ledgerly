@@ -118,6 +118,14 @@ export class OverviewPage {
           labels: { color: muted, usePointStyle: true, boxWidth: 8, padding: 18 },
         },
         tooltip: {
+          opacity: 1,
+          backgroundColor: '#111827',
+          titleColor: '#f9fafb',
+          bodyColor: '#f9fafb',
+          borderColor: 'rgba(255, 255, 255, 0.18)',
+          borderWidth: 1,
+          padding: 10,
+          cornerRadius: 8,
           callbacks: {
             label: (context) =>
               `${context.dataset.label}: ${formatMoney(
@@ -190,8 +198,8 @@ export class OverviewPage {
           backgroundColor: solidColors.map((color) => toRgba(color, 0.82)),
           hoverBackgroundColor: solidColors,
           borderColor: this.cssColor('--surface', '#ffffff'),
-          borderWidth: 2,
-          hoverOffset: 8,
+          borderWidth: 1,
+          hoverOffset: 5,
         },
       ],
     };
@@ -208,6 +216,15 @@ export class OverviewPage {
       plugins: {
         legend: { display: false },
         tooltip: {
+          opacity: 1,
+          backgroundColor: '#111827',
+          titleColor: '#f9fafb',
+          bodyColor: '#f9fafb',
+          borderColor: 'rgba(255, 255, 255, 0.18)',
+          borderWidth: 1,
+          padding: 10,
+          cornerRadius: 8,
+          displayColors: true,
           callbacks: {
             label: (context) =>
               `${context.label}: ${formatMoney(Math.round(Number(context.raw) * scale), currency)}`,
