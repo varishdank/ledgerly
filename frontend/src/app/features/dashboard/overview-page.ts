@@ -213,6 +213,7 @@ export class OverviewPage {
       responsive: true,
       maintainAspectRatio: false,
       cutout: '68%',
+      layout: { padding: 16 },
       plugins: {
         legend: { display: false },
         tooltip: {
