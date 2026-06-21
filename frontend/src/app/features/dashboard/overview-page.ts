@@ -189,17 +189,33 @@ export class OverviewPage {
     const solidColors = categories.map(
       (category, index) => category.color ?? fallbackPalette[index % fallbackPalette.length],
     );
+    // Slivers under 2% merge into a single "Other" segment so the ring stays readable.
+    const slices: { label: string; minor: number; color: string }[] = [];
+    let otherMinor = 0;
+    categories.forEach((category, index) => {
+      if (category.share >= 0.02) {
+        slices.push({
+          label: category.name,
+          minor: category.spent_minor,
+          color: solidColors[index],
+        });
+      } else {
+        otherMinor += category.spent_minor;
+      }
+    });
+    if (otherMinor > 0) {
+      slices.push({ label: 'Other', minor: otherMinor, color: '#94A3B8' });
+    }
     return {
-      labels: categories.map((category) => category.name),
+      labels: slices.map((slice) => slice.label),
       datasets: [
         {
           label: 'Spent',
-          data: categories.map((category) => category.spent_minor / scale),
-          backgroundColor: solidColors.map((color) => toRgba(color, 0.82)),
-          hoverBackgroundColor: solidColors,
-          borderColor: this.cssColor('--surface', '#ffffff'),
-          borderWidth: 1,
-          hoverOffset: 5,
+          data: slices.map((slice) => slice.minor / scale),
+          backgroundColor: slices.map((slice) => toRgba(slice.color, 0.88)),
+          hoverBackgroundColor: slices.map((slice) => slice.color),
+          borderWidth: 0,
+          hoverOffset: 6,
         },
       ],
     };
@@ -212,8 +228,8 @@ export class OverviewPage {
     return {
       responsive: true,
       maintainAspectRatio: false,
-      cutout: '68%',
-      layout: { padding: 16 },
+      cutout: '66%',
+      layout: { padding: 12 },
       plugins: {
         legend: { display: false },
         tooltip: {
