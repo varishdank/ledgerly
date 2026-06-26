@@ -29,6 +29,41 @@ import { ThemeService } from '../../core/theme.service';
 
 Chart.register(...registerables);
 
+const FALLBACK_PALETTE = [
+  '#4F46E5',
+  '#0E9384',
+  '#D97706',
+  '#BE123C',
+  '#0369A1',
+  '#7C3AED',
+  '#DB2777',
+  '#65A30D',
+  '#0891B2',
+  '#EA580C',
+  '#4338CA',
+  '#64748B',
+];
+
+function parseHex(hex: string): [number, number, number] {
+  const normalized = hex.replace('#', '');
+  const expanded =
+    normalized.length === 3
+      ? normalized
+          .split('')
+          .map((char) => char + char)
+          .join('')
+      : normalized;
+  const value = Number.parseInt(expanded, 16);
+  return [(value >> 16) & 255, (value >> 8) & 255, value & 255];
+}
+
+/** Soften a category colour toward white for the chart's resting state. */
+function blendWithWhite(hex: string, amount: number): string {
+  const [red, green, blue] = parseHex(hex);
+  const mix = (channel: number) => Math.round(channel + (255 - channel) * amount);
+  return `rgb(${mix(red)}, ${mix(green)}, ${mix(blue)})`;
+}
+
 @Component({
   selector: 'app-overview-page',
   imports: [RouterLink, BaseChartDirective],
@@ -157,37 +192,8 @@ export class OverviewPage {
   protected readonly doughnutData = computed<ChartData<'doughnut'>>(() => {
     const categories = this.data()?.by_category ?? [];
     const scale = 10 ** currencyFractionDigits(this.currency());
-    const fallbackPalette = [
-      '#4F46E5',
-      '#0E9384',
-      '#D97706',
-      '#BE123C',
-      '#0369A1',
-      '#7C3AED',
-      '#DB2777',
-      '#65A30D',
-      '#0891B2',
-      '#EA580C',
-      '#4338CA',
-      '#64748B',
-    ];
-    const toRgba = (hex: string, alpha: number): string => {
-      const normalized = hex.replace('#', '');
-      const expanded =
-        normalized.length === 3
-          ? normalized
-              .split('')
-              .map((char) => char + char)
-              .join('')
-          : normalized;
-      const value = Number.parseInt(expanded, 16);
-      const red = (value >> 16) & 255;
-      const green = (value >> 8) & 255;
-      const blue = value & 255;
-      return `rgba(${red}, ${green}, ${blue}, ${alpha})`;
-    };
     const solidColors = categories.map(
-      (category, index) => category.color ?? fallbackPalette[index % fallbackPalette.length],
+      (category, index) => category.color ?? FALLBACK_PALETTE[index % FALLBACK_PALETTE.length],
     );
     // Slivers under 2% merge into a single "Other" segment so the ring stays readable.
     const slices: { label: string; minor: number; color: string }[] = [];
@@ -212,14 +218,19 @@ export class OverviewPage {
         {
           label: 'Spent',
           data: slices.map((slice) => slice.minor / scale),
-          backgroundColor: slices.map((slice) => toRgba(slice.color, 0.88)),
+          backgroundColor: slices.map((slice) => blendWithWhite(slice.color, 0.14)),
           hoverBackgroundColor: slices.map((slice) => slice.color),
           borderWidth: 0,
+          spacing: 3,
           hoverOffset: 6,
         },
       ],
     };
   });
+
+  protected sliceColor(color: string | null, index: number): string {
+    return blendWithWhite(color ?? FALLBACK_PALETTE[index % FALLBACK_PALETTE.length], 0.14);
+  }
 
   protected readonly doughnutOptions = computed<ChartConfiguration<'doughnut'>['options']>(() => {
     this.theme.isDark();
@@ -228,8 +239,8 @@ export class OverviewPage {
     return {
       responsive: true,
       maintainAspectRatio: false,
-      cutout: '66%',
-      layout: { padding: 12 },
+      cutout: '72%',
+      layout: { padding: 10 },
       plugins: {
         legend: { display: false },
         tooltip: {

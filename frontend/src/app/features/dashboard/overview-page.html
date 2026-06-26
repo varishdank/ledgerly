@@ -380,10 +380,10 @@
             <a routerLink="/transactions" class="btn-secondary mt-4">Add an expense</a>
           </div>
         } @else {
-          <div class="relative mt-2 h-64 w-full">
+          <div class="relative mx-auto mt-2 h-72 w-full max-w-[320px]">
             <div class="pointer-events-none absolute inset-0 grid place-items-center">
               <div class="text-center">
-                <p class="text-xl font-semibold tracking-tight tabular-nums">
+                <p class="text-2xl font-semibold tracking-tight tabular-nums">
                   {{ formatMoney(dashboard.kpis.expense_minor, dashboard.currency) }}
                 </p>
                 <p class="text-[11px] font-medium uppercase tracking-wide text-ink-muted">
@@ -402,13 +402,13 @@
             ></canvas>
           </div>
 
-          <ul class="mt-3 divide-y divide-line" aria-label="Category spending amounts">
-            @for (category of dashboard.by_category; track category.category_id) {
-              <li class="flex items-center justify-between gap-3 py-3">
+          <ul class="mt-4 divide-y divide-line" aria-label="Category spending amounts">
+            @for (category of dashboard.by_category; track category.category_id; let i = $index) {
+              <li class="flex items-center justify-between gap-3 py-2">
                 <div class="flex min-w-0 items-center gap-2">
                   <span
                     class="size-2.5 shrink-0 rounded-full"
-                    [style.background]="category.color ?? '#64748B'"
+                    [style.background]="sliceColor(category.color, i)"
                     aria-hidden="true"
                   ></span>
                   <span class="truncate text-sm font-medium">{{ category.name }}</span>
@@ -416,14 +416,15 @@
                     <span class="badge bg-surface-muted text-ink-muted">Archived</span>
                   }
                 </div>
-                <div class="shrink-0 text-right">
-                  <p class="text-sm font-semibold tabular-nums">
-                    {{ formatMoney(category.spent_minor, dashboard.currency) }}
-                  </p>
-                  <p class="text-xs text-ink-muted tabular-nums">
-                    {{ formatPercent(category.share) }} · {{ category.transaction_count }} entries
-                  </p>
-                </div>
+                <p class="shrink-0 text-sm tabular-nums">
+                  <span class="font-semibold">{{
+                    formatMoney(category.spent_minor, dashboard.currency)
+                  }}</span>
+                  <span class="ml-1.5 text-ink-muted">
+                    {{ formatPercent(category.share) }} · {{ category.transaction_count }}
+                    {{ category.transaction_count === 1 ? 'entry' : 'entries' }}
+                  </span>
+                </p>
               </li>
             }
           </ul>
