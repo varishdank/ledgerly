@@ -2,10 +2,12 @@
 __pycache__/
 *.py[cod]
 .venv/
+venv/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
 htmlcov/
+coverage/
 .coverage
 coverage.xml
 *.egg-info/
@@ -20,6 +22,7 @@ playwright-report/
 e2e-results/
 test-results/
 blob-report/
+*.tsbuildinfo
 
 # Environment
 .env
@@ -32,7 +35,11 @@ blob-report/
 .idea/
 .DS_Store
 Thumbs.db
+Desktop.ini
 
 # Local data
 pgdata/
 *.log
+
+# Tooling runtime state (not repo content)
+.github/modernize/
