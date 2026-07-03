@@ -125,6 +125,28 @@ test('sign out everywhere revokes the session and lands on login', async ({ page
   await expect(page.getByText('All sessions were signed out')).toBeVisible();
 });
 
+test('reordering a category moves it above its neighbour', async ({ page, request }) => {
+  const user = await registerAndLogin(page, request);
+  const bearer = { Authorization: `Bearer ${user.accessToken}` };
+  for (const name of ['Alpha Cat', 'Beta Cat']) {
+    const created = await request.post('/api/v1/categories', {
+      headers: bearer,
+      data: { name, kind: 'expense' },
+    });
+    expect(created.status(), await created.text()).toBe(201);
+  }
+
+  await page.goto('/categories');
+  await page.getByRole('button', { name: 'Move Beta Cat up' }).click();
+  await page.waitForTimeout(1500);
+
+  const list = await request.get('/api/v1/categories', { headers: bearer }).then((r) => r.json());
+  const names = list
+    .filter((c: { kind: string }) => c.kind === 'expense')
+    .map((c: { name: string }) => c.name);
+  expect(names.indexOf('Beta Cat')).toBeLessThan(names.indexOf('Alpha Cat'));
+});
+
 test('deleting a transaction removes it and Undo restores it', async ({ page, request }) => {
   const user = await registerAndLogin(page, request);
   const account = await createAccount(request, user);

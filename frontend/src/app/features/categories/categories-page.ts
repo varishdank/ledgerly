@@ -161,6 +161,46 @@ export class CategoriesPage {
     }
   }
 
+  protected readonly reorderingId = signal<string | null>(null);
+
+  protected isFirstOfKind(category: Category): boolean {
+    const siblings = this.categories().filter((entry) => entry.kind === category.kind);
+    return siblings[0]?.id === category.id;
+  }
+
+  protected isLastOfKind(category: Category): boolean {
+    const siblings = this.categories().filter((entry) => entry.kind === category.kind);
+    return siblings[siblings.length - 1]?.id === category.id;
+  }
+
+  /** Swap with the neighbour in the same kind, then re-stamp sort orders 10, 20, 30... */
+  protected async moveCategory(category: Category, direction: -1 | 1): Promise<void> {
+    const siblings = this.categories().filter((entry) => entry.kind === category.kind);
+    const index = siblings.findIndex((entry) => entry.id === category.id);
+    const swapIndex = index + direction;
+    if (index < 0 || swapIndex < 0 || swapIndex >= siblings.length) {
+      return;
+    }
+    const reordered = [...siblings];
+    [reordered[index], reordered[swapIndex]] = [reordered[swapIndex], reordered[index]];
+    this.reorderingId.set(category.id);
+    try {
+      await Promise.all(
+        reordered
+          .map((entry, position) => ({ entry, sortOrder: (position + 1) * 10 }))
+          .filter(({ entry, sortOrder }) => entry.sort_order !== sortOrder)
+          .map(({ entry, sortOrder }) =>
+            firstValueFrom(this.api.updateCategory(entry.id, { sort_order: sortOrder })),
+          ),
+      );
+      await this.load();
+    } catch (error) {
+      this.toast.error(ApiError.from(error).message);
+    } finally {
+      this.reorderingId.set(null);
+    }
+  }
+
   protected async toggleArchive(category: Category): Promise<void> {
     try {
       if (category.is_archived) {

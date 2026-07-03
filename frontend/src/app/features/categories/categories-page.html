@@ -127,6 +127,42 @@
             <div class="flex shrink-0 items-center gap-1">
               <button
                 type="button"
+                class="btn-ghost size-8 px-0"
+                [disabled]="isFirstOfKind(category) || reorderingId() === category.id"
+                [attr.aria-label]="'Move ' + category.name + ' up'"
+                (click)="moveCategory(category, -1)"
+              >
+                <svg
+                  class="size-4"
+                  viewBox="0 0 20 20"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  aria-hidden="true"
+                >
+                  <path d="M5 12l5-5 5 5" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                class="btn-ghost size-8 px-0"
+                [disabled]="isLastOfKind(category) || reorderingId() === category.id"
+                [attr.aria-label]="'Move ' + category.name + ' down'"
+                (click)="moveCategory(category, 1)"
+              >
+                <svg
+                  class="size-4"
+                  viewBox="0 0 20 20"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  aria-hidden="true"
+                >
+                  <path d="M5 8l5 5 5-5" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </button>
+              <button
+                type="button"
                 class="btn-ghost h-8 px-2.5 text-xs"
                 [attr.aria-label]="'Edit ' + category.name"
                 (click)="openEdit(category)"
