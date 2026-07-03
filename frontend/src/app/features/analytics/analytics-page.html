@@ -21,7 +21,65 @@
     </button>
   </header>
 
-  <section class="card mt-6 p-4 sm:p-5" aria-label="Report filters">
+  <div class="mt-5 flex flex-wrap items-center gap-2" aria-label="Saved presets">
+    <span class="text-xs font-medium uppercase tracking-wide text-ink-muted">Saved</span>
+    @for (preset of savedPresets(); track preset.id) {
+      <span class="inline-flex items-center rounded-full border border-line bg-surface text-sm">
+        <button
+          type="button"
+          class="rounded-l-full py-1 pl-3 pr-1.5 font-medium hover:text-accent-strong"
+          (click)="applyPreset(preset)"
+        >
+          {{ preset.name }}
+        </button>
+        <button
+          type="button"
+          class="rounded-r-full px-2 py-1 text-ink-muted hover:text-negative"
+          [disabled]="deletingPresetId() === preset.id"
+          [attr.aria-label]="'Delete preset ' + preset.name"
+          (click)="deletePreset(preset)"
+        >
+          ×
+        </button>
+      </span>
+    }
+    @if (showPresetForm()) {
+      <span class="inline-flex items-center gap-1.5">
+        <label class="sr-only" for="preset-name">Preset name</label>
+        <input
+          id="preset-name"
+          type="text"
+          class="field h-9 w-44"
+          placeholder="Preset name"
+          maxlength="80"
+          [value]="presetName()"
+          (input)="presetName.set($any($event.target).value)"
+          (keydown.enter)="savePreset()"
+        />
+        <button
+          type="button"
+          class="btn-primary h-9 px-3 text-xs"
+          [disabled]="savingPreset() || !presetName().trim()"
+          (click)="savePreset()"
+        >
+          {{ savingPreset() ? 'Saving…' : 'Save preset' }}
+        </button>
+        <button
+          type="button"
+          class="btn-ghost h-9 px-2 text-xs"
+          (click)="showPresetForm.set(false)"
+        >
+          Cancel
+        </button>
+      </span>
+    } @else {
+      <button type="button" class="btn-ghost h-8 px-2.5 text-xs" (click)="showPresetForm.set(true)">
+        + Save current filters
+      </button>
+    }
+  </div>
+
+  <section class="card mt-3 p-4 sm:p-5" aria-label="Report filters">
     <div class="grid gap-3 lg:grid-cols-[auto_1fr_auto]">
       <select
         class="field lg:w-44"

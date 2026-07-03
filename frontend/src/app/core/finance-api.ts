@@ -26,8 +26,10 @@ import {
   ImportDetail,
   ImportMappingPayload,
   ImportUndoResponse,
+  PresetParams,
   ReportFilters,
   ReportResponse,
+  SavedPreset,
   Tag,
   TagPayload,
   Transaction,
@@ -139,6 +141,18 @@ export class FinanceApi {
     return this.http.get<ReportResponse>('/api/v1/analytics/report', {
       params: this.toParams(filters),
     });
+  }
+
+  analyticsPresets(): Observable<SavedPreset[]> {
+    return this.http.get<SavedPreset[]>('/api/v1/analytics/presets');
+  }
+
+  createAnalyticsPreset(name: string, params: PresetParams): Observable<SavedPreset> {
+    return this.http.post<SavedPreset>('/api/v1/analytics/presets', { name, params });
+  }
+
+  deleteAnalyticsPreset(id: string): Observable<void> {
+    return this.http.delete<void>(`/api/v1/analytics/presets/${id}`);
   }
 
   budgets(month: string): Observable<BudgetResponse> {

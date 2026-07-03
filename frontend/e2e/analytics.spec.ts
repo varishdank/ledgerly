@@ -28,3 +28,24 @@ test('analytics report reflects filters and exports the filtered set', async ({
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toMatch(/ledgerly-transactions-.*\.csv$/);
 });
+
+test('saved preset can be reapplied and deleted', async ({ page, request }) => {
+  const user = await registerAndLogin(page, request);
+  await createAccount(request, user);
+
+  await page.goto('/analytics');
+  await page.getByLabel('Date range preset').selectOption('last-6');
+  await page.getByRole('button', { name: '+ Save current filters' }).click();
+  await page.getByLabel('Preset name').fill('Half year');
+  await page.getByRole('button', { name: 'Save preset' }).click();
+  await expect(page.getByRole('button', { name: 'Half year', exact: true })).toBeVisible();
+
+  await page.getByLabel('Date range preset').selectOption('this-month');
+  await expect(page.getByLabel('Date range preset')).toHaveValue('this-month');
+
+  await page.getByRole('button', { name: 'Half year', exact: true }).click();
+  await expect(page.getByLabel('Date range preset')).toHaveValue('last-6');
+
+  await page.getByRole('button', { name: 'Delete preset Half year' }).click();
+  await expect(page.getByRole('button', { name: 'Half year', exact: true })).toHaveCount(0);
+});

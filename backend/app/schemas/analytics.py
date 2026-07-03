@@ -1,9 +1,12 @@
 from __future__ import annotations
 
 from datetime import date, datetime
+from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
+
+from app.models.enums import CategoryKind
 
 
 class DashboardPeriod(BaseModel):
@@ -103,3 +106,44 @@ class ReportResponse(BaseModel):
     series: list[ReportSeriesPoint]
     by_category: list[ReportCategory]
     generated_at: datetime
+
+
+PresetName = Literal[
+    "this-month",
+    "last-month",
+    "last-3",
+    "last-6",
+    "last-12",
+    "ytd",
+    "custom",
+]
+
+
+class PresetParams(BaseModel):
+    """Analytics report parameters as saved in a preset (mirrors the query string)."""
+
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+
+    preset: PresetName | None = None
+    from_: date | None = Field(default=None, alias="from")
+    to: date | None = None
+    account_id: list[UUID] | None = None
+    category_id: list[UUID] | None = None
+    tag_id: list[UUID] | None = None
+    kind: CategoryKind | None = None
+    q: str | None = Field(default=None, max_length=100)
+
+
+class PresetCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    name: str = Field(min_length=1, max_length=80)
+    params: PresetParams
+
+
+class PresetRead(BaseModel):
+    id: UUID
+    name: str
+    params: PresetParams
+    created_at: datetime
+    updated_at: datetime

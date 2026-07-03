@@ -22,9 +22,11 @@ import {
   Account,
   Category,
   CategoryKind,
+  PresetParams,
   ReportCategory,
   ReportFilters,
   ReportResponse,
+  SavedPreset,
   Tag,
   TransactionFilters,
 } from '../../core/models';
@@ -79,6 +81,11 @@ export class AnalyticsPage {
   protected readonly accounts = signal<Account[]>([]);
   protected readonly categories = signal<Category[]>([]);
   protected readonly tags = signal<Tag[]>([]);
+  protected readonly savedPresets = signal<SavedPreset[]>([]);
+  protected readonly presetName = signal('');
+  protected readonly showPresetForm = signal(false);
+  protected readonly savingPreset = signal(false);
+  protected readonly deletingPresetId = signal<string | null>(null);
   protected readonly data = signal<ReportResponse | null>(null);
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
@@ -233,7 +240,7 @@ export class AnalyticsPage {
     this.search.set(params.get('q') ?? '');
   }
 
-  private syncQueryParams(): void {
+  private buildQueryParams(): Record<string, string> {
     const params: Record<string, string> = { preset: this.preset() };
     if (this.preset() === 'custom') {
       if (this.customFrom()) params['from'] = this.customFrom();
@@ -244,9 +251,13 @@ export class AnalyticsPage {
     if (this.kindFilter()) params['kind'] = this.kindFilter();
     if (this.tagFilter()) params['tag_id'] = this.tagFilter();
     if (this.search().trim()) params['q'] = this.search().trim();
+    return params;
+  }
+
+  private syncQueryParams(): void {
     void this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: params,
+      queryParams: this.buildQueryParams(),
       replaceUrl: true,
     });
   }
@@ -263,6 +274,11 @@ export class AnalyticsPage {
       this.tags.set(tags);
     } catch {
       // Filters are optional; the report still loads.
+    }
+    try {
+      this.savedPresets.set(await firstValueFrom(this.api.analyticsPresets()));
+    } catch {
+      this.savedPresets.set([]);
     }
     await this.load();
   }
@@ -342,6 +358,71 @@ export class AnalyticsPage {
   protected setPreset(value: string): void {
     this.preset.set(value as Preset);
     void this.reloadAndSync();
+  }
+
+  protected currentPresetParams(): PresetParams {
+    const query = this.buildQueryParams();
+    const params: PresetParams = {};
+    if (query['preset']) params.preset = query['preset'];
+    if (query['from']) params.from = query['from'];
+    if (query['to']) params.to = query['to'];
+    if (query['account_id']) params.account_id = [query['account_id']];
+    if (query['category_id']) params.category_id = [query['category_id']];
+    if (query['tag_id']) params.tag_id = [query['tag_id']];
+    if (query['kind']) params.kind = query['kind'] as CategoryKind;
+    if (query['q']) params.q = query['q'];
+    return params;
+  }
+
+  protected async savePreset(): Promise<void> {
+    const name = this.presetName().trim();
+    if (!name) {
+      return;
+    }
+    this.savingPreset.set(true);
+    try {
+      const created = await firstValueFrom(
+        this.api.createAnalyticsPreset(name, this.currentPresetParams()),
+      );
+      this.savedPresets.update((list) =>
+        [...list, created].sort((a, b) => a.name.localeCompare(b.name)),
+      );
+      this.presetName.set('');
+      this.showPresetForm.set(false);
+      this.toast.success(`Preset “${created.name}” saved.`);
+    } catch (error) {
+      this.toast.error(ApiError.from(error).message);
+    } finally {
+      this.savingPreset.set(false);
+    }
+  }
+
+  protected applyPreset(preset: SavedPreset): void {
+    const params = preset.params;
+    if (params.preset && PRESETS.some((item) => item.value === params.preset)) {
+      this.preset.set(params.preset as Preset);
+    }
+    this.customFrom.set(params.from ?? '');
+    this.customTo.set(params.to ?? '');
+    this.accountFilter.set(params.account_id?.[0] ?? '');
+    this.categoryFilter.set(params.category_id?.[0] ?? '');
+    this.tagFilter.set(params.tag_id?.[0] ?? '');
+    this.kindFilter.set(params.kind ?? '');
+    this.search.set(params.q ?? '');
+    void this.reloadAndSync();
+  }
+
+  protected async deletePreset(preset: SavedPreset): Promise<void> {
+    this.deletingPresetId.set(preset.id);
+    try {
+      await firstValueFrom(this.api.deleteAnalyticsPreset(preset.id));
+      this.savedPresets.update((list) => list.filter((entry) => entry.id !== preset.id));
+      this.toast.success(`Preset “${preset.name}” deleted.`);
+    } catch (error) {
+      this.toast.error(ApiError.from(error).message);
+    } finally {
+      this.deletingPresetId.set(null);
+    }
   }
 
   protected setCustomFrom(value: string): void {

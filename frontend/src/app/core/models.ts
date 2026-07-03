@@ -414,6 +414,25 @@ export interface ReportFilters {
   max_amount_minor?: number;
 }
 
+export interface PresetParams {
+  preset?: string;
+  from?: string;
+  to?: string;
+  account_id?: string[];
+  category_id?: string[];
+  tag_id?: string[];
+  kind?: CategoryKind;
+  q?: string;
+}
+
+export interface SavedPreset {
+  id: string;
+  name: string;
+  params: PresetParams;
+  created_at: string;
+  updated_at: string;
+}
+
 export type ImportStatus = 'analyzed' | 'mapped' | 'committed' | 'failed';
 export type ImportRowStatus = 'valid' | 'invalid' | 'duplicate' | 'imported';
 export type ImportDateFormat =
