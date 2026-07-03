@@ -187,15 +187,36 @@ export class CategoriesPage {
       .filter((category) => category.kind === this.kind())
       .map((category) => (visibleIds.has(category.id) ? visible[visibleIndex++] : category));
 
+    const stamped = fullOrder.map((entry, position) => ({
+      ...entry,
+      sort_order: (position + 1) * 10,
+    }));
+    const changes = stamped.filter(
+      (entry, position) => entry.sort_order !== fullOrder[position].sort_order,
+    );
+
+    // Optimistic update: render the dropped order immediately, otherwise
+    // the row snaps back to its old slot until the save round-trip lands.
+    const rebuilt: Category[] = [];
+    let insertedKindBlock = false;
+    for (const category of this.categories()) {
+      if (category.kind === this.kind()) {
+        if (!insertedKindBlock) {
+          rebuilt.push(...stamped);
+          insertedKindBlock = true;
+        }
+      } else {
+        rebuilt.push(category);
+      }
+    }
+    this.categories.set(rebuilt);
+
     this.reorderingId.set(dragged.id);
     try {
       await Promise.all(
-        fullOrder
-          .map((entry, position) => ({ entry, sortOrder: (position + 1) * 10 }))
-          .filter(({ entry, sortOrder }) => entry.sort_order !== sortOrder)
-          .map(({ entry, sortOrder }) =>
-            firstValueFrom(this.api.updateCategory(entry.id, { sort_order: sortOrder })),
-          ),
+        changes.map((entry) =>
+          firstValueFrom(this.api.updateCategory(entry.id, { sort_order: entry.sort_order })),
+        ),
       );
       await this.load();
     } catch (error) {
