@@ -15,7 +15,16 @@ from app.core.csv import fingerprint_for
 from app.core.security import hash_password
 from app.core.time import add_months
 from app.db.session import SessionFactory
-from app.models import Account, Budget, Category, GoalContribution, SavingsGoal, Transaction, User
+from app.models import (
+    Account,
+    Budget,
+    Category,
+    GoalContribution,
+    SavedView,
+    SavingsGoal,
+    Transaction,
+    User,
+)
 from app.models.enums import (
     AccountType,
     GoalCadence,
@@ -155,6 +164,7 @@ async def _seed(session: AsyncSession, settings: Settings) -> None:
     await _seed_import_batch(rng, session, user, accounts[0], categories, today)
     _seed_budgets(session, user, categories, today, current_spend)
     await _seed_goals(rng, session, user, today)
+    _seed_presets(session, user)
 
 
 def _generate_transactions(
@@ -311,6 +321,17 @@ async def _seed_goals(rng: random.Random, session: AsyncSession, user: User, tod
                 )
             )
     session.add_all(contributions)
+
+
+def _seed_presets(session: AsyncSession, user: User) -> None:
+    presets = (
+        ("Last 6 months", {"preset": "last-6"}),
+        ("Recent expenses", {"preset": "last-3", "kind": "expense"}),
+        ("Income this month", {"preset": "this-month", "kind": "income"}),
+    )
+    session.add_all(
+        SavedView(user_id=user.id, name=name, params=params) for name, params in presets
+    )
 
 
 async def _seed_import_batch(
