@@ -8,7 +8,9 @@ import { SessionStore } from './session-store';
 
 /**
  * Attaches the in-memory access token and transparently refreshes it once on a
- * 401. Auth endpoints are excluded so login/refresh failures surface directly.
+ * 401. Login/register/refresh are excluded so their failures surface directly
+ * (and refresh must not recurse through here). Logout-all is NOT excluded:
+ * it requires the bearer token like any other protected endpoint.
  * If the refresh also fails, the session is expired: clear it, redirect to
  * login with a friendly explanation, and never leak the raw API message.
  */
@@ -16,7 +18,10 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
   const session = inject(SessionStore);
   const auth = inject(AuthStore);
 
-  if (request.url.includes('/auth/')) {
+  const isCredentialEndpoint = ['/auth/login', '/auth/register', '/auth/refresh'].some((path) =>
+    request.url.includes(path),
+  );
+  if (isCredentialEndpoint) {
     return next(request);
   }
 

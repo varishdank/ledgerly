@@ -111,6 +111,20 @@ test('overview Add transaction and N shortcut open quick-add on Transactions', a
   await expect(page.getByRole('dialog', { name: /New transaction/ })).toBeVisible();
 });
 
+test('sign out everywhere revokes the session and lands on login', async ({ page }) => {
+  await page.goto('/login');
+  await page.getByRole('button', { name: 'Use the demo account' }).click();
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.waitForURL((url) => !url.pathname.includes('/login'));
+
+  await page.goto('/settings');
+  await page.getByRole('button', { name: 'Sign out everywhere' }).first().click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Sign out everywhere' }).click();
+
+  await expect(page).toHaveURL(/\/login\?.*signedOut=all/);
+  await expect(page.getByText('All sessions were signed out')).toBeVisible();
+});
+
 test('deleting a transaction removes it and Undo restores it', async ({ page, request }) => {
   const user = await registerAndLogin(page, request);
   const account = await createAccount(request, user);
