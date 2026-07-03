@@ -32,7 +32,7 @@ log = structlog.get_logger("ledgerly.seed")
 DEMO_ACCOUNTS = (
     ("Everyday Checking", AccountType.CHECKING, 420_000),
     ("High-Yield Savings", AccountType.SAVINGS, 1_250_000),
-    ("Wallet", AccountType.CASH, 18_000),
+    ("Wallet", AccountType.CASH, 180_000),
     ("Travel Card", AccountType.CREDIT_CARD, -64_000),
 )
 
