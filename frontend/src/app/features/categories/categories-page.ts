@@ -1,4 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  CdkDrag,
+  CdkDragDrop,
+  CdkDragHandle,
+  CdkDropList,
+  moveItemInArray,
+} from '@angular/cdk/drag-drop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { ApiError } from '../../core/api-error';
@@ -10,7 +17,7 @@ const PALETTE = ['#4F46E5', '#0EA5E9', '#10B981', '#F59E0B', '#F43F5E', '#8B5CF6
 
 @Component({
   selector: 'app-categories-page',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, CdkDropList, CdkDrag, CdkDragHandle],
   templateUrl: './categories-page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -163,30 +170,27 @@ export class CategoriesPage {
 
   protected readonly reorderingId = signal<string | null>(null);
 
-  protected isFirstOfKind(category: Category): boolean {
-    const siblings = this.categories().filter((entry) => entry.kind === category.kind);
-    return siblings[0]?.id === category.id;
-  }
-
-  protected isLastOfKind(category: Category): boolean {
-    const siblings = this.categories().filter((entry) => entry.kind === category.kind);
-    return siblings[siblings.length - 1]?.id === category.id;
-  }
-
-  /** Swap with the neighbour in the same kind, then re-stamp sort orders 10, 20, 30... */
-  protected async moveCategory(category: Category, direction: -1 | 1): Promise<void> {
-    const siblings = this.categories().filter((entry) => entry.kind === category.kind);
-    const index = siblings.findIndex((entry) => entry.id === category.id);
-    const swapIndex = index + direction;
-    if (index < 0 || swapIndex < 0 || swapIndex >= siblings.length) {
+  /** Persist a new category order by re-stamping sort_order 10, 20, 30... */
+  protected async dropCategory(event: CdkDragDrop<Category[]>): Promise<void> {
+    if (event.previousIndex === event.currentIndex) {
       return;
     }
-    const reordered = [...siblings];
-    [reordered[index], reordered[swapIndex]] = [reordered[swapIndex], reordered[index]];
-    this.reorderingId.set(category.id);
+    const visible = [...this.visibleCategories()];
+    const dragged = visible[event.previousIndex];
+    moveItemInArray(visible, event.previousIndex, event.currentIndex);
+
+    // Splice the new visible order back into the full kind list so any
+    // archived categories hidden by the filter keep their relative slots.
+    const visibleIds = new Set(visible.map((category) => category.id));
+    let visibleIndex = 0;
+    const fullOrder = this.categories()
+      .filter((category) => category.kind === this.kind())
+      .map((category) => (visibleIds.has(category.id) ? visible[visibleIndex++] : category));
+
+    this.reorderingId.set(dragged.id);
     try {
       await Promise.all(
-        reordered
+        fullOrder
           .map((entry, position) => ({ entry, sortOrder: (position + 1) * 10 }))
           .filter(({ entry, sortOrder }) => entry.sort_order !== sortOrder)
           .map(({ entry, sortOrder }) =>

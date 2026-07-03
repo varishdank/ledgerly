@@ -117,6 +117,25 @@
     background: color-mix(in srgb, currentColor 12%, transparent);
   }
 
+  /* Category drag-to-reorder affordances */
+  .cdk-drag-preview {
+    border-radius: 0.75rem;
+    background: var(--surface);
+    box-shadow: 0 16px 32px -12px rgb(15 23 42 / 0.35);
+  }
+
+  .cdk-drag-placeholder {
+    opacity: 0.35;
+  }
+
+  .cdk-drop-list-dragging .cdk-drag {
+    transition: transform 180ms ease;
+  }
+
+  .cdk-drag-animating {
+    transition: transform 180ms ease;
+  }
+
   .btn-secondary {
     @apply border border-line bg-surface text-ink hover:bg-surface-muted;
   }

@@ -85,6 +85,9 @@ test('keyboard shortcuts: N opens quick-add, / focuses search', async ({ page, r
   await expect(page.locator('#transaction-search')).toBeFocused();
 
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await expect
+    .poll(() => page.evaluate(() => document.activeElement?.id))
+    .not.toBe('transaction-search');
   await page.keyboard.press('n');
   await expect(page.getByRole('dialog', { name: /New transaction/ })).toBeVisible();
 
@@ -125,7 +128,7 @@ test('sign out everywhere revokes the session and lands on login', async ({ page
   await expect(page.getByText('All sessions were signed out')).toBeVisible();
 });
 
-test('reordering a category moves it above its neighbour', async ({ page, request }) => {
+test('dragging a category by its handle reorders it', async ({ page, request }) => {
   const user = await registerAndLogin(page, request);
   const bearer = { Authorization: `Bearer ${user.accessToken}` };
   for (const name of ['Alpha Cat', 'Beta Cat']) {
@@ -137,8 +140,20 @@ test('reordering a category moves it above its neighbour', async ({ page, reques
   }
 
   await page.goto('/categories');
-  await page.getByRole('button', { name: 'Move Beta Cat up' }).click();
-  await page.waitForTimeout(1500);
+  await page.getByText('Beta Cat').waitFor();
+
+  const handleBox = await page.getByRole('button', { name: 'Reorder Beta Cat' }).boundingBox();
+  const alphaBox = await page.locator('li', { hasText: 'Alpha Cat' }).first().boundingBox();
+  expect(handleBox).toBeTruthy();
+  expect(alphaBox).toBeTruthy();
+
+  await page.mouse.move(handleBox!.x + handleBox!.width / 2, handleBox!.y + handleBox!.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(alphaBox!.x + alphaBox!.width / 2, alphaBox!.y + alphaBox!.height / 2, {
+    steps: 25,
+  });
+  await page.mouse.up();
+  await page.waitForTimeout(2000);
 
   const list = await request.get('/api/v1/categories', { headers: bearer }).then((r) => r.json());
   const names = list
