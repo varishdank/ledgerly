@@ -74,6 +74,9 @@ filterwarnings = ["ignore::DeprecationWarning"]
 
 [tool.coverage.run]
 source = ["app"]
+# SQLAlchemy async runs sync DB code in greenlets; the default C tracer
+# misses those frames. sys.monitoring follows greenlets correctly.
+core = "sysmon"
 omit = ["app/seed/*"]
 
 [tool.coverage.report]

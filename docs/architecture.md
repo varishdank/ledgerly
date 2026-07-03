@@ -66,9 +66,14 @@ models/* (SQLAlchemy 2.0 mapped classes, composite FKs)
 
 ## Known trade-offs / gaps
 
-- Coverage on `services/` + `repositories/` is gated at 60% today (measured ≈62%);
-  the SRS §10 target is 85%. Error-branch tests are the main remaining gap.
-- ESLint covers TypeScript sources; template lint rules are not yet enabled.
+- Backend coverage on `services/` + `repositories/` is ~91% statement
+  coverage (gate: 85%). Measuring it correctly matters: SQLAlchemy async
+  runs sync DB code in greenlets, which the default C tracer misses —
+  `core = "sysmon"` in `pyproject.toml` follows greenlets; without it
+  coverage under-reports by ~30 points.
+- ESLint covers TypeScript sources and Angular templates (recommended +
+  accessibility template rules; `no-call-expression` is off because
+  formatting helpers are called from templates by design).
 - One base currency per account/user (no FX), no transfers, no recurrence in v1 — see
   the post-v1 backlog in `docs/specs/04-roadmap.md`.
 - Rate limiting is in-process; a multi-replica deployment would move it to Redis.
