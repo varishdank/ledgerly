@@ -32,4 +32,12 @@ test('primary signed-in screens have no critical or serious axe violations', asy
     await page.waitForLoadState('networkidle');
     await expectNoCriticalViolations(page, route);
   }
+
+  await page.getByRole('button', { name: 'Dark mode' }).click();
+  await page.waitForTimeout(500);
+  for (const route of ['/', '/transactions']) {
+    await page.goto(route);
+    await page.waitForLoadState('networkidle');
+    await expectNoCriticalViolations(page, `dark ${route}`);
+  }
 });
