@@ -1,4 +1,6 @@
 import angular from 'angular-eslint';
+import templateParser from '@angular-eslint/template-parser';
+import templatePlugin from '@angular-eslint/eslint-plugin-template';
 
 export default [
   {
@@ -16,6 +18,23 @@ export default [
         'error',
         { type: 'element', prefix: 'app', style: 'kebab-case' },
       ],
+    },
+  },
+  {
+    files: ['src/**/*.html'],
+    languageOptions: {
+      parser: templateParser,
+    },
+    plugins: {
+      '@angular-eslint/template': templatePlugin,
+    },
+    rules: {
+      ...angular.configs.templateRecommended.rules,
+      ...angular.configs.templateAccessibility.rules,
+      // Formatting helpers (formatMoney, dates, labels) are called from
+      // templates by design in this codebase; purity rules would fight
+      // that everywhere for little gain.
+      '@angular-eslint/template/no-call-expression': 'off',
     },
   },
 ];
