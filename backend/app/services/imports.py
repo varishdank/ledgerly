@@ -4,7 +4,7 @@ import hashlib
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 from pathlib import Path
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from sqlalchemy import insert, update
 from sqlalchemy.exc import IntegrityError
@@ -269,6 +269,7 @@ class ImportService:
             },
         )
 
+        pending: list[tuple[ImportRow, dict[str, object]]] = []
         for row in rows:
             if row.status == ImportRowStatus.INVALID:
                 errors += 1
@@ -284,23 +285,41 @@ class ImportService:
                 row.status = ImportRowStatus.DUPLICATE
                 duplicates += 1
                 continue
+            pending.append((row, self._transaction_values(user, batch, normalized)))
 
-            transaction_id = await self._insert_transaction(user, batch, normalized)
-            if transaction_id is None:
-                row.status = ImportRowStatus.DUPLICATE
-                row.errors = [
-                    {
-                        "field": "row",
-                        "code": "duplicate",
-                        "message": "A matching transaction already exists.",
-                    }
-                ]
-                duplicates += 1
+        # Bulk-insert in chunks with client-generated ids. If a concurrent
+        # import wins a fingerprint race the chunk savepoint rolls back and
+        # we retry row by row so only the true duplicates are skipped.
+        duplicate_errors = [
+            {
+                "field": "row",
+                "code": "duplicate",
+                "message": "A matching transaction already exists.",
+            }
+        ]
+        for start in range(0, len(pending), 500):
+            chunk = pending[start : start + 500]
+            try:
+                async with self.session.begin_nested():
+                    await self.session.execute(insert(Transaction), [values for _, values in chunk])
+            except IntegrityError:
+                for row, values in chunk:
+                    try:
+                        async with self.session.begin_nested():
+                            await self.session.execute(insert(Transaction).values(**values))
+                    except IntegrityError:
+                        row.status = ImportRowStatus.DUPLICATE
+                        row.errors = duplicate_errors
+                        duplicates += 1
+                        continue
+                    row.status = ImportRowStatus.IMPORTED
+                    row.transaction_id = values["id"]  # type: ignore[assignment]
+                    imported += 1
                 continue
-
-            row.status = ImportRowStatus.IMPORTED
-            row.transaction_id = transaction_id
-            imported += 1
+            for row, values in chunk:
+                row.status = ImportRowStatus.IMPORTED
+                row.transaction_id = values["id"]  # type: ignore[assignment]
+                imported += 1
 
         batch.status = ImportStatus.COMMITTED
         batch.imported_count = imported
@@ -350,10 +369,13 @@ class ImportService:
             undone_at=batch.undone_at,
         )
 
-    async def _insert_transaction(
-        self, user: User, batch: ImportBatch, normalized: dict[str, object]
-    ) -> UUID | None:
-        values = {
+    @staticmethod
+    def _transaction_values(
+        user: User, batch: ImportBatch, normalized: dict[str, object]
+    ) -> dict[str, object]:
+        # Client-generated id: bulk inserts can't rely on RETURNING order.
+        return {
+            "id": uuid4(),
             "user_id": user.id,
             "account_id": batch.account_id,
             "category_id": UUID(str(normalized["category_id"])),
@@ -364,14 +386,6 @@ class ImportService:
             "import_batch_id": batch.id,
             "import_fingerprint": normalized.get("fingerprint"),
         }
-        statement = insert(Transaction).values(**values).returning(Transaction.id)
-        # A savepoint per row: if a concurrent import wins the fingerprint
-        # race, this row becomes a skipped duplicate instead of a 500.
-        try:
-            async with self.session.begin_nested():
-                return await self.session.scalar(statement)
-        except IntegrityError:
-            return None
 
     async def _normalize(
         self,
