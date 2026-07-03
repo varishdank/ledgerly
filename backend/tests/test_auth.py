@@ -194,3 +194,26 @@ async def test_me_rejects_a_tampered_token(client: AsyncClient, registered: dict
     response = await client.get("/api/v1/users/me", headers={"Authorization": f"Bearer {tampered}"})
 
     assert response.status_code == 401
+
+
+async def test_session_hint_cookie_set_on_register_and_cleared_on_logout_all(
+    client: AsyncClient, bearer: dict[str, str]
+) -> None:
+    registered = await client.post(
+        "/api/v1/auth/register", json=registration_payload(email="hint@example.com")
+    )
+    assert "ledgerly_session_hint=1" in registered.headers.get("set-cookie", "")
+    assert client.cookies.get("ledgerly_session_hint") == "1"
+
+    logout_all = await client.post("/api/v1/auth/logout-all", headers=bearer)
+    assert logout_all.status_code == 204
+    assert client.cookies.get("ledgerly_session_hint") is None
+
+    refresh = await client.post("/api/v1/auth/refresh")
+    assert refresh.status_code == 401
+
+
+async def test_logout_all_requires_a_bearer_token(client: AsyncClient) -> None:
+    response = await client.post("/api/v1/auth/logout-all")
+
+    assert response.status_code == 401

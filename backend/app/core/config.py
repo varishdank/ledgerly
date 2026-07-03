@@ -29,6 +29,7 @@ class Settings(BaseSettings):
 
     cookie_secure: bool = False
     cookie_name: str = "refresh_token"
+    session_hint_cookie_name: str = "ledgerly_session_hint"
 
     cors_origins: str = "http://localhost:4200,http://localhost:8080"
 

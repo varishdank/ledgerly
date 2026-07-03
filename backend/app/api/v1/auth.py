@@ -144,7 +144,10 @@ async def logout(
 
 @router.post("/logout-all", status_code=status.HTTP_204_NO_CONTENT)
 async def logout_all(
+    response: Response,
     user: User = Depends(get_current_user),
+    settings: Settings = Depends(get_settings),
     auth: AuthService = Depends(get_auth_service),
 ) -> None:
     await auth.logout_all(user.id)
+    clear_refresh_cookie(response, settings)

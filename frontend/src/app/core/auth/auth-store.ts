@@ -28,6 +28,17 @@ export class AuthStore {
     }
     this.bootstrapped = true;
 
+    // No hint cookie => no refresh cookie was ever issued (or it was
+    // cleared on logout). Skip the doomed refresh call entirely; it
+    // would only log a 401 to the console on every fresh visit.
+    const hasSessionHint = document.cookie
+      .split(';')
+      .some((cookie) => cookie.trim().startsWith('ledgerly_session_hint='));
+    if (!hasSessionHint) {
+      this.session.clear();
+      return;
+    }
+
     if (!(await this.refresh())) {
       this.session.clear();
       return;
