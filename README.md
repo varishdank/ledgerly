@@ -32,12 +32,14 @@ DemoPass123!
 
 Or create your own account at `/register`.
 
-The demo workspace is seeded deterministically with 14 months of history,
-an overspent Dining budget, two savings goals, and one committed CSV import
-batch. Reseed it any time with `docker compose exec api python -m app.seed --reset`
+The demo workspace is generated procedurally with a year of history
+(ending today), an overspent Dining budget, two savings goals with monthly
+contribution suggestions, three saved analytics presets, and one committed
+CSV import batch. Reseed it any time with
+`docker compose exec api python -m app.seed --reset`
 (or try the import wizard with `docs/demo/sample-bank.csv`).
 
-![Dashboard (dark)](docs/screenshots/dashboard-dark.png)
+![Dashboard](docs/screenshots/dashboard.png)
 
 | Budgets | Goals |
 |---|---|
@@ -47,23 +49,34 @@ batch. Reseed it any time with `docker compose exec api python -m app.seed --res
 |---|---|
 | ![Analytics](docs/screenshots/analytics.png) | ![Import](docs/screenshots/import.png) |
 
+Dark mode included, following your system preference or the toggle in the sidebar:
+
+![Dashboard (dark mode)](docs/screenshots/dashboard-dark.png)
+
 ### What you can do
 
 - **Overview** — monthly KPIs (income, spending, net, savings rate) with
-  month-over-month deltas, a 12-month cash-flow chart, and a category breakdown.
+  month-over-month deltas, a daily cumulative spending-trend chart (this month
+  vs last), insights and 12-month averages, account balances, and a
+  "Where it went" doughnut with the month's total in the centre.
 - **Transactions** — search, filter by month, kind, account, category, tag, or
-  amount; group by day with running nets; create, edit, soft-delete with **Undo**.
-- **Accounts** — derived balances, opening balances, archive/restore, colour coding.
+  amount; group by day with running nets; create, edit, soft-delete with **Undo**;
+  `N` opens quick-add and `/` focuses search.
+- **Accounts** — derived balances (credit cards show what you *Owed*), opening
+  balances, archive/restore, colour coding.
 - **Categories & tags** — seeded defaults plus your own, archive-only categories,
-  and cross-cutting tags that detach cleanly when deleted.
+  drag-to-reorder with the grip handle, and cross-cutting tags that detach
+  cleanly when deleted.
 - **Analytics** — arbitrary ranges and presets (this month → last 12 months,
   year to date, custom) with account/category/kind/tag/search filters, summary
-  tiles, a zero-filled monthly series, and a sortable category table comparing
-  against the previous period. Filter state lives in the URL.
+  tiles, a zero-filled monthly series, a kind-aware category doughnut and
+  sortable comparison table, top transactions, and insights. Filters live in
+  the URL, and combinations can be saved as named presets.
 - **Budgets** — per-category monthly limits with live spend, overspend flags,
   and suggestions from your trailing three-month average.
 - **Goals** — savings goals with a progress ring, pace against the deadline,
-  and a full contribution log.
+  suggested weekly/monthly contributions with due prompts (one-click add or
+  snooze), and a full contribution log.
 - **CSV import/export** — an import wizard (encoding/delimiter detection,
   column mapping incl. debit/credit and decimal commas, preview with
   duplicate detection, commit/undo) and filtered, Excel-friendly export.
