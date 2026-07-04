@@ -269,54 +269,218 @@
       </div>
     </section>
 
-    <section class="card mt-4 p-5 sm:p-6" aria-label="Monthly income and spending">
-      <div class="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 class="text-sm font-semibold">Monthly cash flow</h2>
-        <p class="text-xs text-ink-muted tabular-nums">
-          {{ report.range.from }} → {{ report.range.to }}
-        </p>
-      </div>
-      <div class="relative mt-4 h-72">
-        <canvas baseChart [data]="chartData()" [options]="chartOptions()" type="bar"></canvas>
-      </div>
-      <details class="mt-4">
-        <summary class="cursor-pointer text-xs font-medium text-ink-muted hover:text-ink">
-          Chart data as a table
-        </summary>
-        <div class="mt-3 overflow-x-auto">
-          <table class="w-full text-left text-sm tabular-nums">
-            <thead class="text-xs uppercase tracking-wide text-ink-muted">
-              <tr>
-                <th class="py-2 pr-4 font-medium">Month</th>
-                <th class="py-2 pr-4 font-medium">Income</th>
-                <th class="py-2 pr-4 font-medium">Spending</th>
-                <th class="py-2 font-medium">Net</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-line">
-              @for (point of report.series; track point.month) {
-                <tr>
-                  <td class="py-2 pr-4">{{ point.month }}</td>
-                  <td class="py-2 pr-4">{{ formatMoney(point.income_minor, currency()) }}</td>
-                  <td class="py-2 pr-4">{{ formatMoney(point.expense_minor, currency()) }}</td>
-                  <td class="py-2">{{ formatMoney(point.net_minor, currency()) }}</td>
-                </tr>
+    <section class="mt-4 grid items-start gap-4 lg:grid-cols-[1.55fr_1fr]">
+      <div class="space-y-4">
+        <section class="card p-5 sm:p-6" aria-label="Monthly income and spending">
+          <div class="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 class="text-sm font-semibold">Monthly cash flow</h2>
+            <p class="text-xs text-ink-muted tabular-nums">
+              {{ report.range.from }} → {{ report.range.to }}
+            </p>
+          </div>
+          <div class="relative mt-4 h-72">
+            <canvas baseChart [data]="chartData()" [options]="chartOptions()" type="bar"></canvas>
+          </div>
+          <details class="mt-4">
+            <summary class="cursor-pointer text-xs font-medium text-ink-muted hover:text-ink">
+              Chart data as a table
+            </summary>
+            <div class="mt-3 overflow-x-auto">
+              <table class="w-full text-left text-sm tabular-nums">
+                <thead class="text-xs uppercase tracking-wide text-ink-muted">
+                  <tr>
+                    <th class="py-2 pr-4 font-medium">Month</th>
+                    <th class="py-2 pr-4 font-medium">Income</th>
+                    <th class="py-2 pr-4 font-medium">Spending</th>
+                    <th class="py-2 font-medium">Net</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-line">
+                  @for (point of report.series; track point.month) {
+                    <tr>
+                      <td class="py-2 pr-4">{{ point.month }}</td>
+                      <td class="py-2 pr-4">{{ formatMoney(point.income_minor, currency()) }}</td>
+                      <td class="py-2 pr-4">{{ formatMoney(point.expense_minor, currency()) }}</td>
+                      <td class="py-2">{{ formatMoney(point.net_minor, currency()) }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </details>
+        </section>
+
+        <section class="card p-5 sm:p-6" aria-label="Top transactions">
+          <h2 class="text-sm font-semibold">Top transactions</h2>
+          <p class="mt-0.5 text-xs text-ink-muted">Biggest entries in this range and filter set.</p>
+          @if (report.top_transactions.length === 0) {
+            <p class="mt-4 text-sm text-ink-muted">No transactions in this range.</p>
+          } @else {
+            <ul class="mt-3 divide-y divide-line">
+              @for (transaction of report.top_transactions; track transaction.id) {
+                <li class="flex items-center justify-between gap-3 py-2.5">
+                  <div class="min-w-0">
+                    <p class="truncate text-sm font-medium">{{ transaction.description }}</p>
+                    <p class="text-xs text-ink-muted">
+                      {{ transaction.category_name }} ·
+                      {{ formatDate(transaction.transaction_date) }} ·
+                      {{ transaction.account_name }}
+                    </p>
+                  </div>
+                  <span
+                    class="shrink-0 text-sm font-semibold tabular-nums"
+                    [class.text-negative]="transaction.kind === 'expense'"
+                    [class.text-positive]="transaction.kind === 'income'"
+                  >
+                    {{ signedTopAmount(transaction) }}
+                  </span>
+                </li>
               }
-            </tbody>
-          </table>
+            </ul>
+          }
+        </section>
+      </div>
+
+      <section class="card p-5 sm:p-6" [attr.aria-label]="breakdownTitle()">
+        <div class="flex items-end justify-between gap-2">
+          <div>
+            <h2 class="text-base font-semibold">{{ breakdownTitle() }}</h2>
+            <p class="mt-0.5 text-sm text-ink-muted">
+              {{ isIncomeMode() ? 'Where the money came from' : 'Where the money went' }}
+            </p>
+          </div>
+          <span class="text-sm font-semibold tabular-nums">
+            {{ formatMoney(breakdownTotal(), currency()) }}
+          </span>
         </div>
-      </details>
+
+        @if (report.by_category.length === 0) {
+          <div class="mt-5 rounded-xl border border-dashed border-line px-4 py-10 text-center">
+            <p class="text-sm font-medium">
+              No {{ isIncomeMode() ? 'income' : 'spending' }} recorded
+            </p>
+            <p class="mt-1 text-sm text-ink-muted">Entries in this range will show up here.</p>
+          </div>
+        } @else {
+          <div class="relative mx-auto mt-2 h-72 w-full max-w-[320px]">
+            <div class="pointer-events-none absolute inset-0 grid place-items-center">
+              <div class="text-center">
+                <p class="text-2xl font-semibold tracking-tight tabular-nums">
+                  {{ formatMoney(breakdownTotal(), currency()) }}
+                </p>
+                <p class="text-[11px] font-medium uppercase tracking-wide text-ink-muted">
+                  {{ isIncomeMode() ? 'total income' : 'total spent' }}
+                </p>
+              </div>
+            </div>
+            <canvas
+              class="relative"
+              baseChart
+              type="doughnut"
+              [data]="doughnutData()"
+              [options]="doughnutOptions()"
+              [attr.aria-label]="breakdownTitle() + ' chart'"
+              role="img"
+            ></canvas>
+          </div>
+
+          <ul class="mt-4 divide-y divide-line" aria-label="Category amounts">
+            @for (category of report.by_category; track category.category_id; let i = $index) {
+              <li class="flex items-center justify-between gap-3 py-2">
+                <div class="flex min-w-0 items-center gap-2">
+                  <span
+                    class="size-2.5 shrink-0 rounded-full"
+                    [style.background]="sliceColor(category.color, i)"
+                    aria-hidden="true"
+                  ></span>
+                  <span class="truncate text-sm font-medium">{{ category.name }}</span>
+                  @if (category.is_archived) {
+                    <span class="badge bg-surface-muted text-ink-muted">Archived</span>
+                  }
+                </div>
+                <p class="shrink-0 text-sm tabular-nums">
+                  <span class="font-semibold">{{
+                    formatMoney(category.current_minor, currency())
+                  }}</span>
+                  <span class="ml-1.5 text-ink-muted">
+                    {{ formatPercent(category.share) }} · {{ category.transaction_count }}
+                    {{ category.transaction_count === 1 ? 'entry' : 'entries' }}
+                  </span>
+                </p>
+              </li>
+            }
+          </ul>
+        }
+      </section>
     </section>
 
-    <section class="card mt-4 overflow-hidden" aria-label="Spending by category">
+    @if (insights().length > 0 || cashflowStats()) {
+      <section class="mt-4 grid gap-4 sm:grid-cols-2" aria-label="Insights and averages">
+        @if (insights().length > 0) {
+          <div class="card p-5 sm:p-6">
+            <h2 class="text-sm font-semibold">Insights</h2>
+            <ul class="mt-3 space-y-2.5">
+              @for (insight of insights(); track insight) {
+                <li class="flex gap-2.5 text-sm">
+                  <svg
+                    class="mt-0.5 size-4 shrink-0 text-accent"
+                    viewBox="0 0 20 20"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="M10 3v3.5M10 13.5V17M3.5 10H7M13 10h3.5M5.4 5.4l2.5 2.5M12.1 12.1l2.5 2.5M14.6 5.4l-2.5 2.5M7.9 12.1l-2.5 2.5"
+                      stroke-linecap="round"
+                    />
+                  </svg>
+                  <span>{{ insight }}</span>
+                </li>
+              }
+            </ul>
+          </div>
+        }
+        @if (cashflowStats(); as stats) {
+          <div class="card p-5 sm:p-6">
+            <h2 class="text-sm font-semibold">Averages</h2>
+            <div class="mt-4 grid grid-cols-3 gap-4">
+              <div>
+                <p class="text-sm text-ink-muted">Income / mo</p>
+                <p class="mt-1 text-lg font-semibold tabular-nums">
+                  {{ formatMoney(stats.avgIncome, currency()) }}
+                </p>
+              </div>
+              <div>
+                <p class="text-sm text-ink-muted">Spending / mo</p>
+                <p class="mt-1 text-lg font-semibold tabular-nums">
+                  {{ formatMoney(stats.avgExpense, currency()) }}
+                </p>
+              </div>
+              <div>
+                <p class="text-sm text-ink-muted">Best month</p>
+                <p class="mt-1 text-lg font-semibold tabular-nums">
+                  {{ formatMoney(stats.bestNet, currency()) }}
+                </p>
+                <p class="text-xs text-ink-muted">{{ formatMonth(stats.bestMonth) }} net</p>
+              </div>
+            </div>
+          </div>
+        }
+      </section>
+    }
+
+    <section class="card mt-4 overflow-hidden" [attr.aria-label]="breakdownTitle() + ' comparison'">
       <div class="border-b border-line px-5 py-4 sm:px-6">
-        <h2 class="text-sm font-semibold">Spending by category</h2>
+        <h2 class="text-sm font-semibold">{{ breakdownTitle() }} — comparison</h2>
         <p class="mt-0.5 text-xs text-ink-muted">
           Compared with the previous equal-length period. Select a column to sort.
         </p>
       </div>
       @if (sortedCategories().length === 0) {
-        <p class="px-5 py-8 text-sm text-ink-muted">No expense categories in this range.</p>
+        <p class="px-5 py-8 text-sm text-ink-muted">
+          No {{ isIncomeMode() ? 'income' : 'expense' }} categories in this range.
+        </p>
       } @else {
         <div class="overflow-x-auto">
           <table class="w-full min-w-[44rem] text-left text-sm">
@@ -387,7 +551,7 @@
                   </td>
                   <td
                     class="px-4 py-3 text-right tabular-nums"
-                    [class]="deltaTone(row.delta_pct, true)"
+                    [class]="deltaTone(row.delta_pct, !isIncomeMode())"
                   >
                     @if (row.delta_minor === null) {
                       —
@@ -415,16 +579,18 @@
             </tbody>
             <tfoot class="border-t border-line font-semibold tabular-nums">
               <tr>
-                <td class="px-5 py-3 sm:px-6">Total expenses</td>
+                <td class="px-5 py-3 sm:px-6">
+                  {{ isIncomeMode() ? 'Total income' : 'Total expenses' }}
+                </td>
                 <td class="px-4 py-3 text-right">
-                  {{ formatMoney(report.summary.expense_minor, currency()) }}
+                  {{ formatMoney(breakdownTotal(), currency()) }}
                 </td>
                 <td class="px-4 py-3"></td>
                 <td class="px-4 py-3"></td>
                 <td class="px-4 py-3 text-right">{{ formatPercent(1) }}</td>
-                <td class="px-4 py-3 text-right">{{ report.summary.expense_transaction_count }}</td>
+                <td class="px-4 py-3 text-right">{{ breakdownCount() }}</td>
                 <td class="px-5 py-3 text-right sm:px-6">
-                  {{ formatMoney(report.summary.average_expense_minor, currency()) }}
+                  {{ formatMoney(breakdownAverage(), currency()) }}
                 </td>
               </tr>
             </tfoot>

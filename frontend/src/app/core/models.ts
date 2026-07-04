@@ -367,6 +367,7 @@ export interface ReportSummary {
   savings_rate: number | null;
   transaction_count: number;
   expense_transaction_count: number;
+  income_transaction_count: number;
   average_expense_minor: number;
 }
 
@@ -398,7 +399,18 @@ export interface ReportResponse {
   summary: ReportSummary;
   series: ReportSeriesPoint[];
   by_category: ReportCategory[];
+  top_transactions: TopTransaction[];
   generated_at: string;
+}
+
+export interface TopTransaction {
+  id: string;
+  transaction_date: string;
+  description: string;
+  amount_minor: number;
+  kind: CategoryKind;
+  category_name: string;
+  account_name: string;
 }
 
 export interface ReportFilters {

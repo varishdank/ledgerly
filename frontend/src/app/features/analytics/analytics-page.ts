@@ -10,8 +10,10 @@ import {
   currentMonthKeyIn,
   currencyFractionDigits,
   formatDelta,
+  formatDate,
   formatMoney,
   formatMoneyCompact,
+  formatMonth,
   formatPercent,
   formatShortMonth,
   monthEndExclusive,
@@ -28,6 +30,7 @@ import {
   ReportResponse,
   SavedPreset,
   Tag,
+  TopTransaction,
   TransactionFilters,
 } from '../../core/models';
 import { ThemeService } from '../../core/theme.service';
@@ -52,6 +55,41 @@ function addDays(iso: string, days: number): string {
   const date = new Date(`${iso}T00:00:00Z`);
   date.setUTCDate(date.getUTCDate() + days);
   return date.toISOString().slice(0, 10);
+}
+
+const FALLBACK_PALETTE = [
+  '#4F46E5',
+  '#0E9384',
+  '#D97706',
+  '#BE123C',
+  '#0369A1',
+  '#7C3AED',
+  '#DB2777',
+  '#65A30D',
+  '#0891B2',
+  '#EA580C',
+  '#4338CA',
+  '#64748B',
+];
+
+function parseHex(hex: string): [number, number, number] {
+  const normalized = hex.replace('#', '');
+  const expanded =
+    normalized.length === 3
+      ? normalized
+          .split('')
+          .map((char) => char + char)
+          .join('')
+      : normalized;
+  const value = Number.parseInt(expanded, 16);
+  return [(value >> 16) & 255, (value >> 8) & 255, value & 255];
+}
+
+/** Soften a category colour toward white for the chart's resting state. */
+function blendWithWhite(hex: string, amount: number): string {
+  const [red, green, blue] = parseHex(hex);
+  const mix = (channel: number) => Math.round(channel + (255 - channel) * amount);
+  return `rgb(${mix(red)}, ${mix(green)}, ${mix(blue)})`;
 }
 
 @Component({
@@ -209,6 +247,182 @@ export class AnalyticsPage {
       },
     };
   });
+
+  protected readonly isIncomeMode = computed(() => this.kindFilter() === 'income');
+
+  protected readonly breakdownTitle = computed(() =>
+    this.isIncomeMode() ? 'Income by category' : 'Spending by category',
+  );
+
+  protected readonly breakdownTotal = computed(() => {
+    const summary = this.data()?.summary;
+    if (!summary) {
+      return 0;
+    }
+    return this.isIncomeMode() ? summary.income_minor : summary.expense_minor;
+  });
+
+  protected readonly doughnutData = computed<ChartData<'doughnut'>>(() => {
+    const categories = this.data()?.by_category ?? [];
+    const scale = 10 ** currencyFractionDigits(this.currency());
+    const solidColors = categories.map(
+      (category, index) => category.color ?? FALLBACK_PALETTE[index % FALLBACK_PALETTE.length],
+    );
+    // Slivers under 2% merge into a single "Other" segment so the ring stays readable.
+    const slices: { label: string; minor: number; color: string }[] = [];
+    let otherMinor = 0;
+    categories.forEach((category, index) => {
+      if (category.share >= 0.02) {
+        slices.push({
+          label: category.name,
+          minor: category.current_minor,
+          color: solidColors[index],
+        });
+      } else {
+        otherMinor += category.current_minor;
+      }
+    });
+    if (otherMinor > 0) {
+      slices.push({ label: 'Other', minor: otherMinor, color: '#94A3B8' });
+    }
+    return {
+      labels: slices.map((slice) => slice.label),
+      datasets: [
+        {
+          label: this.isIncomeMode() ? 'Income' : 'Spent',
+          data: slices.map((slice) => slice.minor / scale),
+          backgroundColor: slices.map((slice) => blendWithWhite(slice.color, 0.14)),
+          hoverBackgroundColor: slices.map((slice) => slice.color),
+          borderWidth: 0,
+          spacing: 3,
+          hoverOffset: 6,
+        },
+      ],
+    };
+  });
+
+  protected readonly doughnutOptions = computed<ChartConfiguration<'doughnut'>['options']>(() => {
+    this.theme.isDark();
+    const currency = this.currency();
+    const scale = 10 ** currencyFractionDigits(currency);
+    return {
+      responsive: true,
+      maintainAspectRatio: false,
+      cutout: '72%',
+      layout: { padding: 10 },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          opacity: 1,
+          backgroundColor: '#111827',
+          titleColor: '#f9fafb',
+          bodyColor: '#f9fafb',
+          borderColor: 'rgba(255, 255, 255, 0.18)',
+          borderWidth: 1,
+          padding: 10,
+          cornerRadius: 8,
+          displayColors: true,
+          callbacks: {
+            label: (context) =>
+              `${context.label}: ${formatMoney(Math.round(Number(context.raw) * scale), currency)}`,
+          },
+        },
+      },
+    };
+  });
+
+  protected sliceColor(color: string | null, index: number): string {
+    return blendWithWhite(color ?? FALLBACK_PALETTE[index % FALLBACK_PALETTE.length], 0.14);
+  }
+
+  protected readonly cashflowStats = computed(() => {
+    const points = this.data()?.series ?? [];
+    const hasActivity = points.some((point) => point.income_minor + point.expense_minor > 0);
+    if (points.length === 0 || !hasActivity) {
+      return null;
+    }
+    const avg = (pick: (point: (typeof points)[number]) => number) =>
+      Math.round(points.reduce((sum, point) => sum + pick(point), 0) / points.length);
+    const best = points.reduce((a, b) => (b.net_minor > a.net_minor ? b : a), points[0]);
+    return {
+      avgIncome: avg((point) => point.income_minor),
+      avgExpense: avg((point) => point.expense_minor),
+      bestMonth: best.month,
+      bestNet: best.net_minor,
+    };
+  });
+
+  // Insights are derived from the report series already on the page. Each
+  // one is guarded so sparse histories get fewer (or no) insights instead
+  // of confident nonsense about £0 months.
+  protected readonly insights = computed<string[]>(() => {
+    const points = this.data()?.series ?? [];
+    const currency = this.currency();
+    const result: string[] = [];
+    const activeMonths = points.filter(
+      (point) => point.income_minor + point.expense_minor > 0,
+    ).length;
+    if (activeMonths === 0) {
+      return result;
+    }
+    if (points.length >= 2) {
+      const biggest = points.reduce(
+        (a, b) => (b.expense_minor > a.expense_minor ? b : a),
+        points[0],
+      );
+      if (biggest.expense_minor > 0) {
+        result.push(
+          `Your biggest spending month was ${formatMonth(biggest.month)} at ${formatMoney(biggest.expense_minor, currency)}.`,
+        );
+      }
+    }
+    if (points.length >= 6) {
+      const recent3 = points.slice(-3);
+      const prior3 = points.slice(-6, -3);
+      const avg = (rows: typeof points, pick: 'income_minor' | 'expense_minor') =>
+        rows.reduce((sum, point) => sum + point[pick], 0) / rows.length;
+      const recentAvg = avg(recent3, 'expense_minor');
+      const priorAvg = avg(prior3, 'expense_minor');
+      if (recentAvg > 0 && priorAvg > 0) {
+        const pct = ((recentAvg - priorAvg) / priorAvg) * 100;
+        const comparison =
+          Math.abs(pct) < 0.05
+            ? 'in line with prior'
+            : `${Math.abs(pct).toFixed(1)}% ${pct >= 0 ? 'more' : 'less'} than prior`;
+        result.push(
+          `Spending averaged ${formatMoney(Math.round(recentAvg), currency)}/month over the last 3 months — ${comparison}.`,
+        );
+      }
+    }
+    if (activeMonths >= 2) {
+      const positive = points.filter((point) => point.net_minor > 0).length;
+      result.push(`Income beat spending in ${positive} of the last ${points.length} months.`);
+    }
+    return result;
+  });
+
+  protected readonly breakdownCount = computed(() => {
+    const summary = this.data()?.summary;
+    if (!summary) {
+      return 0;
+    }
+    return this.isIncomeMode()
+      ? summary.income_transaction_count
+      : summary.expense_transaction_count;
+  });
+
+  protected readonly breakdownAverage = computed(() => {
+    const count = this.breakdownCount();
+    return count > 0 ? Math.round(this.breakdownTotal() / count) : 0;
+  });
+
+  protected readonly formatDate = formatDate;
+  protected readonly formatMonth = formatMonth;
+
+  protected signedTopAmount(transaction: TopTransaction): string {
+    const sign = transaction.kind === 'income' ? '+' : '−';
+    return `${sign}${formatMoney(transaction.amount_minor, this.currency())}`;
+  }
 
   protected readonly formatMoney = formatMoney;
   protected readonly formatMoneyCompact = formatMoneyCompact;
