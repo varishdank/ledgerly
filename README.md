@@ -1,5 +1,7 @@
 # Ledgerly — Expense Tracker Platform
 
+[![CI](https://github.com/varishdank/ledgerly/actions/workflows/ci.yml/badge.svg)](https://github.com/varishdank/ledgerly/actions/workflows/ci.yml)
+
 A portfolio-grade personal finance app: record income and expenses, plan monthly budgets,
 track savings goals, and understand spending through a fast, accessible dashboard.
 
