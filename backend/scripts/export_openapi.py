@@ -1,7 +1,12 @@
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
+
+# Allow running as `python scripts/export_openapi.py` without PYTHONPATH set
+# (CI does exactly that; it used to fail with ModuleNotFoundError: app).
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.main import create_app
 
