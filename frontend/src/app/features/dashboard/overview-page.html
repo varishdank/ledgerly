@@ -284,9 +284,9 @@
         <div class="card p-5 sm:p-6">
           <div class="flex flex-wrap items-end justify-between gap-2">
             <div>
-              <h2 class="text-base font-semibold">Cash flow</h2>
+              <h2 class="text-base font-semibold">Spending trend</h2>
               <p class="mt-0.5 text-sm text-ink-muted">
-                Income and spending over the last 12 months
+                Cumulative spending by day — this month vs last month
               </p>
             </div>
             <span class="badge border border-line bg-surface-muted text-ink-muted">
@@ -296,10 +296,10 @@
           <div class="mt-5 h-72">
             <canvas
               baseChart
-              type="bar"
+              type="line"
               [data]="chartData()"
               [options]="chartOptions()"
-              aria-label="Income and spending by month"
+              aria-label="Cumulative spending by day this month compared with last month"
               role="img"
             ></canvas>
           </div>

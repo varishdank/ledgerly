@@ -106,34 +106,49 @@ export class OverviewPage {
     return !!data && data.kpis.transaction_count === 0 && data.by_category.length === 0;
   });
 
-  protected readonly chartData = computed<ChartData<'bar'>>(() => {
-    const points = this.data()?.cashflow ?? [];
+  protected readonly chartData = computed<ChartData<'line'>>(() => {
+    const points = this.data()?.spending_trend ?? [];
     const digits = currencyFractionDigits(this.currency());
     const scale = 10 ** digits;
+    const accent = this.cssColor('--accent', '#4F46E5');
+    const accentRgb = parseHex(accent);
     return {
-      labels: points.map((point) => formatShortMonth(point.month)),
+      labels: points.map((point) => String(point.day)),
       datasets: [
         {
-          label: 'Income',
-          data: points.map((point) => point.income_minor / scale),
-          backgroundColor: 'rgba(16, 185, 129, 0.85)',
-          hoverBackgroundColor: 'rgba(16, 185, 129, 1)',
-          borderRadius: 4,
-          maxBarThickness: 18,
+          label: 'This month',
+          data: points.map((point) =>
+            point.current_minor === null ? null : point.current_minor / scale,
+          ),
+          borderColor: accent,
+          backgroundColor: `rgba(${accentRgb[0]}, ${accentRgb[1]}, ${accentRgb[2]}, 0.14)`,
+          fill: true,
+          tension: 0.35,
+          borderWidth: 2.5,
+          pointRadius: 0,
+          pointHoverRadius: 5,
+          pointHoverBackgroundColor: accent,
+          spanGaps: false,
         },
         {
-          label: 'Spending',
-          data: points.map((point) => point.expense_minor / scale),
-          backgroundColor: 'rgba(244, 63, 94, 0.75)',
-          hoverBackgroundColor: 'rgba(244, 63, 94, 0.95)',
-          borderRadius: 4,
-          maxBarThickness: 18,
+          label: 'Last month',
+          data: points.map((point) => point.previous_minor / scale),
+          borderColor: 'rgba(244, 63, 94, 0.85)',
+          backgroundColor: 'rgba(244, 63, 94, 0.08)',
+          fill: true,
+          tension: 0.35,
+          borderWidth: 2,
+          borderDash: [6, 4],
+          pointRadius: 0,
+          pointHoverRadius: 5,
+          pointHoverBackgroundColor: 'rgba(244, 63, 94, 1)',
+          spanGaps: false,
         },
       ],
     };
   });
 
-  protected readonly chartOptions = computed<ChartConfiguration<'bar'>['options']>(() => {
+  protected readonly chartOptions = computed<ChartConfiguration<'line'>['options']>(() => {
     this.theme.isDark();
     const muted = this.cssColor('--ink-muted', '#667085');
     const line = this.cssColor('--line', '#e4e7ec');

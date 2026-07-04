@@ -235,12 +235,19 @@ export interface CategorySpend {
   average_minor: number;
 }
 
+export interface SpendingTrendPoint {
+  day: number;
+  current_minor: number | null;
+  previous_minor: number;
+}
+
 export interface DashboardResponse {
   month: string;
   currency: string;
   period: { from: string; to: string };
   kpis: DashboardKpis;
   cashflow: CashflowPoint[];
+  spending_trend: SpendingTrendPoint[];
   by_category: CategorySpend[];
   generated_at: string;
 }
