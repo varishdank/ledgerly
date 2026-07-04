@@ -4185,6 +4185,13 @@
             "type": "array",
             "title": "Cashflow"
           },
+          "spending_trend": {
+            "items": {
+              "$ref": "#/components/schemas/SpendingTrendPoint"
+            },
+            "type": "array",
+            "title": "Spending Trend"
+          },
           "by_category": {
             "items": {
               "$ref": "#/components/schemas/CategorySpend"
@@ -4205,6 +4212,7 @@
           "period",
           "kpis",
           "cashflow",
+          "spending_trend",
           "by_category",
           "generated_at"
         ],
@@ -6023,6 +6031,10 @@
             "type": "integer",
             "title": "Expense Transaction Count"
           },
+          "income_transaction_count": {
+            "type": "integer",
+            "title": "Income Transaction Count"
+          },
           "average_expense_minor": {
             "type": "integer",
             "title": "Average Expense Minor"
@@ -6036,9 +6048,41 @@
           "savings_rate",
           "transaction_count",
           "expense_transaction_count",
+          "income_transaction_count",
           "average_expense_minor"
         ],
         "title": "ReportSummary"
+      },
+      "SpendingTrendPoint": {
+        "properties": {
+          "day": {
+            "type": "integer",
+            "title": "Day"
+          },
+          "current_minor": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Minor"
+          },
+          "previous_minor": {
+            "type": "integer",
+            "title": "Previous Minor"
+          }
+        },
+        "type": "object",
+        "required": [
+          "day",
+          "current_minor",
+          "previous_minor"
+        ],
+        "title": "SpendingTrendPoint",
+        "description": "Cumulative spending by day-of-month, this month vs previous month."
       },
       "SuggestedMapping": {
         "properties": {

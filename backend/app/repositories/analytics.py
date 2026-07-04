@@ -250,6 +250,21 @@ class AnalyticsRepository:
         ).all()
         return {str(row[0]): (int(row[1] or 0), int(row[2] or 0)) for row in rows}
 
+    async def daily_spending(self, user_id: UUID, start: date, end: date) -> dict[date, int]:
+        """Expense totals per day in [start, end), for trend lines."""
+        spent = func.coalesce(func.sum(Transaction.amount_minor), 0)
+        rows = (
+            await self.session.execute(
+                select(Transaction.transaction_date, spent)
+                .where(
+                    *self._range(user_id, start, end),
+                    Transaction.kind == CategoryKind.EXPENSE,
+                )
+                .group_by(Transaction.transaction_date)
+            )
+        ).all()
+        return {row[0]: int(row[1] or 0) for row in rows}
+
     async def category_spend(self, user_id: UUID, start: date, end: date) -> list[CategorySpendRow]:
         spent = func.sum(Transaction.amount_minor)
         rows = (

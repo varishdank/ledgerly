@@ -56,8 +56,17 @@ class DashboardResponse(BaseModel):
     period: DashboardPeriod
     kpis: DashboardKpis
     cashflow: list[CashflowPoint]
+    spending_trend: list[SpendingTrendPoint]
     by_category: list[CategorySpend]
     generated_at: datetime
+
+
+class SpendingTrendPoint(BaseModel):
+    """Cumulative spending by day-of-month, this month vs previous month."""
+
+    day: int
+    current_minor: int | None
+    previous_minor: int
 
 
 class ReportRange(BaseModel):

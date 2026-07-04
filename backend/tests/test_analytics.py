@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import calendar
 from datetime import date
 from typing import Any
 
@@ -122,3 +123,27 @@ async def test_dashboard_rejects_malformed_month(
 
     assert response.status_code == 422
     assert response.json()["error"]["details"][0]["field"] == "month"
+
+
+async def test_dashboard_spending_trend_aligns_current_and_previous_month(
+    client: AsyncClient, bearer: dict[str, str]
+) -> None:
+    await _seed(client, bearer)
+
+    response = await client.get("/api/v1/analytics/dashboard", headers=bearer)
+    assert response.status_code == 200, response.text
+    trend = response.json()["spending_trend"]
+
+    days_in_month = calendar.monthrange(CURRENT_MONTH.year, CURRENT_MONTH.month)[1]
+    assert [point["day"] for point in trend] == list(range(1, days_in_month + 1))
+    by_day = {point["day"]: point for point in trend}
+
+    # Previous month: £100 of groceries on the 5th, cumulative from then on.
+    assert by_day[4]["previous_minor"] == 0
+    assert by_day[5]["previous_minor"] == 10_000
+    assert by_day[days_in_month]["previous_minor"] == 10_000
+
+    # This month: £250 of groceries lands today; future days are null.
+    assert by_day[TODAY_DATE.day]["current_minor"] == 25_000
+    if TODAY_DATE.day < days_in_month:
+        assert by_day[days_in_month]["current_minor"] is None

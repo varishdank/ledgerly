@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import calendar
 import copy
 from datetime import UTC, date, datetime, timedelta
 from typing import Literal
@@ -7,7 +8,7 @@ from typing import Literal
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import Unprocessable
-from app.core.time import add_months, current_month, parse_month
+from app.core.time import add_months, current_month, parse_month, user_today
 from app.models.enums import CategoryKind
 from app.models.user import User
 from app.repositories.analytics import AnalyticsRepository
@@ -24,6 +25,7 @@ from app.schemas.analytics import (
     ReportResponse,
     ReportSeriesPoint,
     ReportSummary,
+    SpendingTrendPoint,
     TopTransaction,
 )
 
@@ -72,6 +74,10 @@ class AnalyticsService:
                 )
             )
 
+        current_daily = await self.analytics.daily_spending(user.id, month_start, period_end)
+        previous_daily = await self.analytics.daily_spending(user.id, previous_start, month_start)
+        spending_trend = self._spending_trend(user, month_start, current_daily, previous_daily)
+
         rows = await self.analytics.category_spend(user.id, month_start, period_end)
         by_category = [
             CategorySpend(
@@ -118,9 +124,48 @@ class AnalyticsService:
                 deltas=deltas,
             ),
             cashflow=cashflow,
+            spending_trend=spending_trend,
             by_category=by_category,
             generated_at=datetime.now(UTC),
         )
+
+    @staticmethod
+    def _spending_trend(
+        user: User,
+        month_start: date,
+        current_daily: dict[date, int],
+        previous_daily: dict[date, int],
+    ) -> list[SpendingTrendPoint]:
+        """Cumulative daily spending, this month vs previous month aligned by day-of-month.
+
+        Covers the whole current month (e.g. through the 31st); days after
+        today carry ``current_minor=None`` so the line stops at today
+        instead of forecasting a flat future. A shorter previous month
+        holds its final cumulative total for the remaining days.
+        """
+        today = user_today(user.timezone)
+        days_in_month = calendar.monthrange(month_start.year, month_start.month)[1]
+        previous_start = add_months(month_start, -1)
+        days_in_previous = calendar.monthrange(previous_start.year, previous_start.month)[1]
+
+        points: list[SpendingTrendPoint] = []
+        current_total = 0
+        previous_total = 0
+        for day in range(1, days_in_month + 1):
+            current_date = date(month_start.year, month_start.month, day)
+            current_value: int | None = None
+            if current_date <= today:
+                current_total += current_daily.get(current_date, 0)
+                current_value = current_total
+            if day <= days_in_previous:
+                previous_date = date(previous_start.year, previous_start.month, day)
+                previous_total += previous_daily.get(previous_date, 0)
+            points.append(
+                SpendingTrendPoint(
+                    day=day, current_minor=current_value, previous_minor=previous_total
+                )
+            )
+        return points
 
     async def report(
         self,
