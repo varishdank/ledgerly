@@ -74,6 +74,7 @@ class ReportSummary(BaseModel):
     savings_rate: float | None
     transaction_count: int
     expense_transaction_count: int
+    income_transaction_count: int
     average_expense_minor: int
 
 
@@ -105,7 +106,18 @@ class ReportResponse(BaseModel):
     summary: ReportSummary
     series: list[ReportSeriesPoint]
     by_category: list[ReportCategory]
+    top_transactions: list[TopTransaction]
     generated_at: datetime
+
+
+class TopTransaction(BaseModel):
+    id: UUID
+    transaction_date: date
+    description: str
+    amount_minor: int
+    kind: CategoryKind
+    category_name: str
+    account_name: str
 
 
 PresetName = Literal[

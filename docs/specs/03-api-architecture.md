@@ -518,7 +518,7 @@ Repeating the delete returns the same body (idempotent). `POST /transactions/{id
 }
 ```
 
-`series` is zero-filled across the range; `by_category` uses the current range and is `[]` when empty; `comparison_range` is `null` when `compare=none`; per-category `previous_*`/`delta_*` are `null` when comparison is disabled; `delta_pct` is `null` when the previous value is 0. `average_expense_minor` divides total expenses by `expense_transaction_count`, not by all transactions.
+`series` is zero-filled across the range; `by_category` uses the current range and is `[]` when empty; `comparison_range` is `null` when `compare=none`; per-category `previous_*`/`delta_*` are `null` when comparison is disabled; `delta_pct` is `null` when the previous value is 0. `average_expense_minor` divides total expenses by `expense_transaction_count`, not by all transactions. With `kind=income`, `by_category` breaks down income categories (share of income) instead of expenses. `top_transactions` returns the 10 largest transactions in the filtered set, amount descending.
 
 The `series` and `by_category` arrays are shortened here; the real response returns one series entry per month in the range and one row per expense category.
 

@@ -226,7 +226,11 @@ async def test_report_filters_by_kind_and_account(
     body = by_kind.json()
     assert body["summary"]["income_minor"] == 620_000
     assert body["summary"]["expense_minor"] == 0
-    assert body["by_category"] == []
+    # Income mode breaks down income categories, with share of income.
+    [income_row] = body["by_category"]
+    assert income_row["name"] == "Salary"
+    assert income_row["current_minor"] == 620_000
+    assert income_row["share"] == 1.0
 
     other_account = await create_account(client, bearer, name="Second")
     by_account = await client.get(
@@ -240,3 +244,24 @@ async def test_report_filters_by_kind_and_account(
     )
     assert by_account.json()["summary"]["transaction_count"] == 0
     assert account["id"] != other_account["id"]
+
+
+async def test_report_top_transactions_are_biggest_first(
+    client: AsyncClient, bearer: dict[str, str]
+) -> None:
+    await _seed(client, bearer)
+    end = add_months(MONTH_START, 1)
+
+    response = await client.get(
+        "/api/v1/analytics/report",
+        params={"date_from": MONTH_START.isoformat(), "date_to": end.isoformat()},
+        headers=bearer,
+    )
+
+    assert response.status_code == 200, response.text
+    top = response.json()["top_transactions"]
+    assert [t["description"] for t in top] == ["This month salary", "This month groceries"]
+    assert top[0]["amount_minor"] == 620_000
+    assert top[0]["kind"] == "income"
+    assert top[0]["category_name"] == "Salary"
+    assert top[0]["account_name"] == "Everyday Checking"

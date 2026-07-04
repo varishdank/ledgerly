@@ -5936,6 +5936,13 @@
             "type": "array",
             "title": "By Category"
           },
+          "top_transactions": {
+            "items": {
+              "$ref": "#/components/schemas/TopTransaction"
+            },
+            "type": "array",
+            "title": "Top Transactions"
+          },
           "generated_at": {
             "type": "string",
             "format": "date-time",
@@ -5950,6 +5957,7 @@
           "summary",
           "series",
           "by_category",
+          "top_transactions",
           "generated_at"
         ],
         "title": "ReportResponse"
@@ -6231,6 +6239,50 @@
           "color"
         ],
         "title": "TagRef"
+      },
+      "TopTransaction": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "transaction_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Transaction Date"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "amount_minor": {
+            "type": "integer",
+            "title": "Amount Minor"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/CategoryKind"
+          },
+          "category_name": {
+            "type": "string",
+            "title": "Category Name"
+          },
+          "account_name": {
+            "type": "string",
+            "title": "Account Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "transaction_date",
+          "description",
+          "amount_minor",
+          "kind",
+          "category_name",
+          "account_name"
+        ],
+        "title": "TopTransaction"
       },
       "TransactionCreate": {
         "properties": {

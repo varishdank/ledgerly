@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import Unprocessable
 from app.core.time import add_months, current_month, parse_month
+from app.models.enums import CategoryKind
 from app.models.user import User
 from app.repositories.analytics import AnalyticsRepository
 from app.repositories.transactions import TransactionFilters
@@ -23,6 +24,7 @@ from app.schemas.analytics import (
     ReportResponse,
     ReportSeriesPoint,
     ReportSummary,
+    TopTransaction,
 )
 
 CompareMode = Literal["previous_period", "previous_month", "none"]
@@ -204,11 +206,13 @@ class AnalyticsService:
             previous_spend = {row.category_id: row.spent_minor for row in previous_rows}
 
         current_rows = await self.analytics.filtered_category_spend(user.id, filters)
+        # Shares are of the filtered kind's total (income share in income mode).
+        kind_total = (
+            summary.income_minor if filters.kind == CategoryKind.INCOME else summary.expense_minor
+        )
         by_category: list[ReportCategory] = []
         for row in current_rows:
-            share = (
-                round(row.spent_minor / summary.expense_minor, 4) if summary.expense_minor else 0.0
-            )
+            share = round(row.spent_minor / kind_total, 4) if kind_total else 0.0
             if comparison_range is None:
                 previous_minor: int | None = None
                 delta_minor: int | None = None
@@ -250,11 +254,24 @@ class AnalyticsService:
                 savings_rate=_savings_rate(summary.income_minor, summary.expense_minor),
                 transaction_count=summary.transaction_count,
                 expense_transaction_count=summary.expense_transaction_count,
+                income_transaction_count=summary.income_transaction_count,
                 average_expense_minor=summary.expense_minor // summary.expense_transaction_count
                 if summary.expense_transaction_count
                 else 0,
             ),
             series=series,
             by_category=by_category,
+            top_transactions=[
+                TopTransaction(
+                    id=row.transaction.id,
+                    transaction_date=row.transaction.transaction_date,
+                    description=row.transaction.description,
+                    amount_minor=row.transaction.amount_minor,
+                    kind=row.transaction.kind,
+                    category_name=row.category_name,
+                    account_name=row.account_name,
+                )
+                for row in await self.analytics.top_transactions(user.id, filters)
+            ],
             generated_at=datetime.now(UTC),
         )

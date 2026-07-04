@@ -20,6 +20,7 @@ from app.core.security import (
 )
 from app.models.user import RefreshToken, User
 from app.repositories.categories import CategoryRepository
+from app.repositories.presets import SavedViewRepository
 from app.repositories.refresh_tokens import RefreshTokenRepository
 from app.repositories.users import UserRepository
 from app.schemas.auth import LoginRequest, RegisterRequest
@@ -40,6 +41,7 @@ class AuthService:
         self.users = UserRepository(session)
         self.refresh_tokens = RefreshTokenRepository(session)
         self.categories = CategoryRepository(session)
+        self.saved_views = SavedViewRepository(session)
 
     async def register(
         self,
@@ -63,6 +65,7 @@ class AuthService:
             timezone=payload.timezone,
         )
         await self.categories.seed_defaults(user.id)
+        await self._seed_default_presets(user.id)
 
         raw_refresh, _ = await self._issue_refresh(
             user.id, family_id=uuid4(), user_agent=user_agent, ip=ip
@@ -72,6 +75,15 @@ class AuthService:
 
         access_token, expires_in = create_access_token(user.id, self.settings)
         return AuthResult(access_token, expires_in, raw_refresh, user)
+
+    async def _seed_default_presets(self, user_id: UUID) -> None:
+        defaults = (
+            ("Last 6 months", {"preset": "last-6"}),
+            ("Recent expenses", {"preset": "last-3", "kind": "expense"}),
+            ("Income this month", {"preset": "this-month", "kind": "income"}),
+        )
+        for name, params in defaults:
+            await self.saved_views.create(user_id=user_id, name=name, params=params)
 
     async def login(
         self,

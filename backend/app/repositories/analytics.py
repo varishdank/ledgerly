@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.elements import ColumnElement
 
 from app.models.enums import CategoryKind
-from app.models.finance import Category, Transaction, TransactionTag
+from app.models.finance import Account, Category, Transaction, TransactionTag
 from app.repositories.transactions import TransactionFilters
 
 
@@ -19,6 +19,7 @@ class SummaryRow:
     expense_transaction_count: int
     income_minor: int
     expense_minor: int
+    income_transaction_count: int = 0
 
 
 @dataclass(slots=True)
@@ -29,6 +30,13 @@ class CategorySpendRow:
     is_archived: bool
     spent_minor: int
     transaction_count: int
+
+
+@dataclass(slots=True)
+class TopTransactionRow:
+    transaction: Transaction
+    account_name: str
+    category_name: str
 
 
 class AnalyticsRepository:
@@ -109,7 +117,9 @@ class AnalyticsRepository:
     ) -> list[CategorySpendRow]:
         spent = func.sum(Transaction.amount_minor)
         conditions = self._report_conditions(user_id, filters)
-        conditions.append(Transaction.kind == CategoryKind.EXPENSE)
+        # Breakdown follows the kind filter: income mode breaks down income
+        # categories instead of (always) expenses.
+        conditions.append(Transaction.kind == (filters.kind or CategoryKind.EXPENSE))
         rows = (
             await self.session.execute(
                 select(
@@ -144,6 +154,40 @@ class AnalyticsRepository:
             for row in rows
         ]
 
+    async def top_transactions(
+        self, user_id: UUID, filters: TransactionFilters, *, limit: int = 10
+    ) -> list[TopTransactionRow]:
+        conditions = self._report_conditions(user_id, filters)
+        stmt = (
+            select(Transaction, Account.name, Category.name)
+            .join(
+                Account,
+                and_(
+                    Account.id == Transaction.account_id,
+                    Account.user_id == Transaction.user_id,
+                ),
+            )
+            .join(
+                Category,
+                and_(
+                    Category.id == Transaction.category_id,
+                    Category.user_id == Transaction.user_id,
+                ),
+            )
+            .where(*conditions)
+            .order_by(
+                Transaction.amount_minor.desc(),
+                Transaction.transaction_date.desc(),
+                Transaction.id.desc(),
+            )
+            .limit(limit)
+        )
+        rows = (await self.session.execute(stmt)).all()
+        return [
+            TopTransactionRow(transaction=row[0], account_name=row[1], category_name=row[2])
+            for row in rows
+        ]
+
     async def summary(self, user_id: UUID, start: date, end: date) -> SummaryRow:
         return await self._summary_with(user_id, self._range(user_id, start, end))
 
@@ -169,6 +213,7 @@ class AnalyticsRepository:
                     func.count(case((Transaction.kind == CategoryKind.EXPENSE, Transaction.id))),
                     income,
                     expense,
+                    func.count(case((Transaction.kind == CategoryKind.INCOME, Transaction.id))),
                 ).where(*conditions)
             )
         ).one()
@@ -177,6 +222,7 @@ class AnalyticsRepository:
             expense_transaction_count=int(row[1] or 0),
             income_minor=int(row[2] or 0),
             expense_minor=int(row[3] or 0),
+            income_transaction_count=int(row[4] or 0),
         )
 
     async def monthly_totals(
