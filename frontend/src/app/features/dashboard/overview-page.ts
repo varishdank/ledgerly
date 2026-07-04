@@ -163,10 +163,7 @@ export class OverviewPage {
       maintainAspectRatio: false,
       interaction: { mode: 'index', intersect: false },
       plugins: {
-        legend: {
-          position: 'bottom',
-          labels: { color: muted, usePointStyle: true, boxWidth: 8, padding: 18 },
-        },
+        legend: { display: false },
         tooltip: {
           opacity: 1,
           backgroundColor: '#111827',

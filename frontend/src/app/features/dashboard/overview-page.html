@@ -303,6 +303,19 @@
               role="img"
             ></canvas>
           </div>
+          <div
+            class="mt-3 flex items-center justify-center gap-6 text-xs text-ink-muted"
+            aria-hidden="true"
+          >
+            <span class="inline-flex items-center gap-1.5">
+              <span class="size-2.5 rounded-full" [style.background]="'var(--accent)'"></span>
+              This month
+            </span>
+            <span class="inline-flex items-center gap-1.5">
+              <span class="w-4 border-t-[3px] border-dashed border-rose-400"></span>
+              Last month
+            </span>
+          </div>
         </div>
 
         @if (cashflowStats(); as stats) {
