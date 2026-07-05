@@ -1,4 +1,4 @@
-# Database Design — Ledgerly Expense Tracker
+# Database Design — Ledgerly Personal Finance Platform
 
 | | |
 |---|---|

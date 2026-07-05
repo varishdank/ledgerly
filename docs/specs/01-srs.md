@@ -1,4 +1,4 @@
-# Software Requirements Specification — Ledgerly Expense Tracker
+# Software Requirements Specification — Ledgerly Personal Finance Platform
 
 | | |
 |---|---|
@@ -40,7 +40,7 @@ Angular, TypeScript, Python, FastAPI, Pydantic, PostgreSQL, Docker, Docker Compo
 
 ### 2.1 Vision
 
-> "The expense tracker I would actually use: fast entry, honest numbers, and a dashboard that answers 'where did my money go?' in one screen."
+> "The personal finance app I would actually use: fast entry, honest numbers, and a dashboard that answers 'where did my money go?' in one screen."
 
 ### 2.2 Personas
 

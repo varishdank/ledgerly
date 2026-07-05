@@ -1,7 +1,7 @@
 [project]
 name = "ledgerly-api"
 version = "0.1.0"
-description = "Ledgerly expense tracker API"
+description = "Ledgerly personal finance platform API"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [

@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Ledgerly API",
-    "description": "Expense tracker platform API.",
+    "description": "Personal finance platform API.",
     "version": "0.1.0"
   },
   "paths": {

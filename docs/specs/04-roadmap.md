@@ -1,4 +1,4 @@
-# Development Roadmap — Ledgerly Expense Tracker
+# Development Roadmap — Ledgerly Personal Finance Platform
 
 | | |
 |---|---|
@@ -22,7 +22,7 @@
 ## 2. Repository layout
 
 ```
-expense-tracker/
+ledgerly/
 ├─ backend/
 │  ├─ app/
 │  │  ├─ main.py                 # FastAPI factory, middleware, exception handlers

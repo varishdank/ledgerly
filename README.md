@@ -1,4 +1,4 @@
-# Ledgerly — Expense Tracker Platform
+# Ledgerly — Personal Finance Platform
 
 [![CI](https://github.com/varishdank/ledgerly/actions/workflows/ci.yml/badge.svg)](https://github.com/varishdank/ledgerly/actions/workflows/ci.yml)
 

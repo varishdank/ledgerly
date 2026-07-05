@@ -1,4 +1,4 @@
-# API Architecture — Ledgerly Expense Tracker
+# API Architecture — Ledgerly Personal Finance Platform
 
 | | |
 |---|---|
